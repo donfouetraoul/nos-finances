@@ -102,7 +102,16 @@ if(after<-0.004)al.push('Après les cagnottes, il manque '+f(-after));
 R.ch.filter(x=>x.v>=400).forEach(x=>al.push('Grosse échéance : '+x.c.name+' '+f(x.v)));
 S.charges.filter(c=>c.end===M[i]&&!c.only).forEach(c=>al.push('Dernière échéance : '+c.name));
 S.projects.filter(g=>g.due===M[i]).forEach(g=>al.push('Échéance du projet : '+g.name));
+const tight=S.tight===undefined?'200':S.tight;
+const lvl=m=>m<-0.004?['Déficit','neg']:(m<n(tight)?['Juste','']:['Confortable','pos']);
+const recurring=R.income-R.ch.filter(x=>!x.c.only).reduce((t,x)=>t+x.v,0);
+const nxt=i<M.length-1;
+const ones=S.charges.filter(c=>c.only===M[i]).map(c=>{const key=M[i]+'|c'+c.id,o=C.O(i,'c'+c.id),v=C.pick(o,C.cPlan(c,i),true),paid=has(o.r),off=!!o.off;
+const withIt=off?R.margin-v:R.margin,without=off?R.margin:R.margin+v;
+return `<div class="card"><div class="row"><strong>${e(c.name)} · ${NM[c.who]}</strong><strong style="white-space:nowrap">${f(v)}</strong></div><div class="row"><span>Marge avec</span>${money(withIt)}</div><div class="row"><span>Marge sans</span>${money(without)}</div>${nxt&&!off&&!paid?`<p class="s">Si reportée : marge de ${label(M[i+1])} = ${f(C.chain[i+1].R.margin-v)}</p><button class="btn" data-act="move" data-id="${c.id}">Reporter au mois suivant</button>`:''}<button class="alt" data-act="offc" data-id="${key}">${off?'Rétablir la dépense':'Annuler (réversible)'}</button></div>`}).join('');
+const decision=`<h2>Aide à la décision · ${label(M[i])}</h2><div class="card"><div class="row"><span>Revenus moins charges récurrentes</span><strong style="white-space:nowrap">${money(recurring)}</strong></div><div class="row"><span>− Dépenses ponctuelles</span><span style="white-space:nowrap">${f(recurring-R.margin)}</span></div><div class="row"><strong>Marge : ${lvl(R.margin)[0]}</strong><strong style="white-space:nowrap">${money(R.margin)}</strong></div><div class="row"><span>Après projets : ${lvl(after)[0]}</span><strong style="white-space:nowrap">${money(after)}</strong></div>${inp('« Juste » si la marge est inférieure à (€)','data-set="tight"',tight)}<p class="s">Vérifiez aussi le solde de chaque compte ci-dessous.</p></div>${ones||'<p class="s">Aucune dépense ponctuelle ce mois. Pour en simuler une, ouvrez « Mois » et ajoutez-la avec « Ce mois seulement ».</p>'}<button class="btn" data-act="tab" data-id="month">Simuler une dépense ou préparer un mois futur</button>`;
 body=`<div class="card"><p class="s">Marge du couple · ${label(M[i])}</p><strong style="font-size:32px">${money(R.margin)}</strong><div class="row"><span>Revenus</span><span>${f(R.income)}</span></div><div class="row"><span>− Dépenses et épargne</span><span>${f(R.spend)}</span></div><div class="row"><span>− Cagnottes projets</span><span>${f(cag)}</span></div><div class="row"><strong>Reste après projets</strong><strong>${money(after)}</strong></div></div>
+${decision}
 <h2>Soldes prévus en fin de mois</h2>${['a','b','j'].map(k=>`<div class="card"><div class="row"><strong>${NM[k]}</strong><strong style="font-size:20px">${money(cur.end[k])}</strong></div><p class="s">Départ ${f(cur.start[k])} · variation ${f(R.delta[k])}</p></div>`).join('')}
 <h2>Rappels</h2><div class="card">${al.length?al.map(t=>`<p>• ${e(t)}</p>`).join(''):'<p class="s">Rien à signaler.</p>'}</div>`}
 if(UI.tab==='month'){
@@ -143,7 +152,7 @@ const more=`<button class="chip ${UI.tab==='more'?'on':''}" style="position:abso
 root.innerHTML=`<header><div class="row"><h1>Nos finances</h1><span class="s" role="status">${err?'⚠ '+e(err):(dirty?'Enregistrement…':'Enregistré')}</span></div><div style="display:flex;gap:6px;align-items:flex-end"><button class="alt" style="width:44px" aria-label="Mois précédent" data-act="prev">‹</button><label class="f" style="flex:1">Budget du mois<select data-act-change="month">${M.map((id,k)=>`<option value="${k}" ${k===i?'selected':''}>${label(id)}</option>`).join('')}</select></label><button class="alt" style="width:44px" aria-label="Mois suivant" data-act="next">›</button></div></header><main>${UI.msg?`<p class="s" role="status" style="color:#1E3A8A">${e(UI.msg)}</p>`:''}${body}</main><nav>${tabs.map(t=>chip(UI.tab===t[0],'tab',t[0],t[1])).join('')}</nav>`;
 if(UI.tab!=='more'&&false)root.insertAdjacentHTML('beforeend',more);
 }
-const setPath=(p,v)=>{const k=p.split('.');S[k[0]][k[1]]=v};
+const setPath=(p,v)=>{const k=p.split('.');if(k.length===1)S[k[0]]=v;else S[k[0]][k[1]]=v};
 const upd=(list,id,k,v)=>{const o=S[list].find(x=>String(x.id)===String(id));if(o)o[k]=v};
 document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;
 if(t.dataset.f){UI.f[t.dataset.f]=t.value;return}
@@ -167,6 +176,7 @@ else if(a==='open'){UI.open=UI.open===id?'':id;UI.confirm=''}
 else if(a==='ask')UI.confirm=id;
 else if(a==='keep')UI.confirm='';
 else if(a==='hist')UI.hist=UI.hist===id?'':id;
+else if(a==='move'){const c=S.charges.find(x=>String(x.id)===id),to=M[i+1],old=M[i]+'|c'+c.id;if(S.ov[old]){S.ov[to+'|c'+c.id]=S.ov[old];delete S.ov[old]}c.only=to;c.start=to;msg(c.name+' reportée en '+label(to)+'.');return commit()}
 else if(a==='sbreset'){if(S.sb)delete S.sb[M[i]];msg('Soldes reportés rétablis.');return commit()}
 else if(a==='offi'||a==='offc'){const [m,k]=id.split('|');const key=m+'|'+k;S.ov[key]={...(S.ov[key]||{}),off:!(S.ov[key]||{}).off};return commit()}
 else if(a==='manage'){UI.tab='charges';UI.open='b'+id;UI.who=S.charges.find(c=>String(c.id)===id).who}

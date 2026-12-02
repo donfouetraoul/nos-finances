@@ -70,7 +70,7 @@ R.pa=R.inc.a-R.ch.filter(x=>x.c.who==='a').reduce((t,x)=>t+x.v,0);R.pb=R.inc.b-R
 R.income=R.inc.a+R.inc.b;R.spend=R.out.a+R.out.b+R.out.j;R.margin=R.income-R.spend;
 R.delta={a:R.inc.a-R.out.a-R.tr.a,b:R.inc.b-R.out.b-R.tr.b,j:R.tr.a+R.tr.b-R.out.j};return R};
 let bal={a:n(S.start.a),b:n(S.start.b),j:n(S.start.j)};
-const chain=M.map((_,k)=>{const R=month(k,true),st={...bal};['a','b','j'].forEach(q=>bal[q]=st[q]+R.delta[q]);return {start:st,end:{...bal},R}});
+const chain=M.map((_,k)=>{const R=month(k,true),carried={...bal},st={...bal},sb=(S.sb||{})[M[k]]||{};['a','b','j'].forEach(q=>{if(k>0&&has(sb[q]))st[q]=n(sb[q])});['a','b','j'].forEach(q=>bal[q]=st[q]+R.delta[q]);return {start:st,carried,end:{...bal},R}});
 const contrib=(g,k)=>{const a=idx(g.from||'2026-12'),d=idx(g.due);return k<a||k>d?0:Math.max(0,n(g.target)-n(g.saved))/(d-a+1)};
 return {chain,month,contrib,O,cPlan,iPlan,active,iActive,pick};}
 
@@ -106,7 +106,8 @@ body=`<div class="card"><p class="s">Marge du couple · ${label(M[i])}</p><stron
 <h2>Soldes prévus en fin de mois</h2>${['a','b','j'].map(k=>`<div class="card"><div class="row"><strong>${NM[k]}</strong><strong style="font-size:20px">${money(cur.end[k])}</strong></div><p class="s">Départ ${f(cur.start[k])} · variation ${f(R.delta[k])}</p></div>`).join('')}
 <h2>Rappels</h2><div class="card">${al.length?al.map(t=>`<p>• ${e(t)}</p>`).join(''):'<p class="s">Rien à signaler.</p>'}</div>`}
 if(UI.tab==='month'){
-const firstTxt=i===0?`<div class="card">${inp('Compte Plat (€)','data-set="start.a"',S.start.a)}${inp('Compte Lily (€)','data-set="start.b"',S.start.b)}${inp('Compte joint (€)','data-set="start.j"',S.start.j)}</div>`:`<div class="card"><p class="s">Reportés du mois précédent : ${['a','b','j'].map(k=>NM[k]+' '+f(cur.start[k])).join(' · ')}</p></div>`;
+const sbv=(k)=>((S.sb||{})[M[i]]||{})[k]||'';
+const firstTxt=i===0?`<div class="card">${inp('Compte Plat (€)','data-set="start.a"',S.start.a)}${inp('Compte Lily (€)','data-set="start.b"',S.start.b)}${inp('Compte joint (€)','data-set="start.j"',S.start.j)}</div>`:`<div class="card"><p class="s">Le solde est repris du mois précédent. Saisissez le vrai solde de votre banque pour le corriger ; laissez vide pour garder le report.</p>${['a','b','j'].map(k=>inp(NM[k]+' (€) · reporté : '+f(cur.carried[k]),`data-sb="${M[i]}|${k}"`,sbv(k),'number',`placeholder="${Math.round(cur.carried[k]*100)/100}"`)).join('')}<p class="s">Solde de départ utilisé : ${['a','b','j'].map(k=>NM[k]+' '+f(cur.start[k])).join(' · ')}</p><button class="alt" data-act="sbreset">Revenir aux soldes reportés</button></div>`;
 const inc=S.incomes.filter(x=>C.iActive(x,i)).map(x=>{const key='i'+x.id,full=M[i]+'|'+key,o=C.O(i,key),open=UI.open===full;
 return `<div class="card"><strong>${e(x.name)} · ${NM[x.who]}</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${inp('Prévu (€)',`data-ov="${full}|p"`,C.iPlan(x,i))}${inp('Réel (€)',`data-ov="${full}|r"`,o.r||'')}</div><button class="alt" data-act="offi" data-id="${full}">${o.off?'Non compté':'Compté'} (toucher pour changer)</button><button class="alt" data-act="open" data-id="${full}">${open?'Fermer':'Modifier le nom ou supprimer'}</button>${open?inp('Nom du revenu',`data-inc="${x.id}|name"`,x.name,'text')+delBtn(full,'Supprimer ce revenu de tous les mois','delinc',x.id):''}</div>`}).join('');
 const rows=S.charges.filter(c=>c.who===UI.who&&C.active(c,i)).map(c=>{const key='c'+c.id,full=M[i]+'|'+key,o=C.O(i,key),open=UI.open===full;
@@ -150,6 +151,7 @@ if(t.dataset.ui){UI[t.dataset.ui]=t.value;render();return}
 if(t.dataset.actChange==='month'){UI.m=+t.value;UI.open='';UI.msg='';render();return}
 if(t.dataset.set){setPath(t.dataset.set,t.value);return commit()}
 if(t.dataset.ov){const [m,k,fl]=t.dataset.ov.split('|');const key=m+'|'+k;S.ov[key]={...(S.ov[key]||{}),[fl]:t.value};return commit()}
+if(t.dataset.sb){const [m,k]=t.dataset.sb.split('|');S.sb=S.sb||{};S.sb[m]={...(S.sb[m]||{}),[k]:t.value};return commit()}
 if(t.dataset.ch){const [id,k]=t.dataset.ch.split('|');upd('charges',id,k,t.value);if(k==='who')UI.who=t.value;return commit()}
 if(t.dataset.inc){const [id,k]=t.dataset.inc.split('|');upd('incomes',id,k,t.value);return commit()}
 if(t.dataset.pr){const [id,k]=t.dataset.pr.split('|');upd('projects',id,k,t.value);return commit()}});
@@ -165,6 +167,7 @@ else if(a==='open'){UI.open=UI.open===id?'':id;UI.confirm=''}
 else if(a==='ask')UI.confirm=id;
 else if(a==='keep')UI.confirm='';
 else if(a==='hist')UI.hist=UI.hist===id?'':id;
+else if(a==='sbreset'){if(S.sb)delete S.sb[M[i]];msg('Soldes reportés rétablis.');return commit()}
 else if(a==='offi'||a==='offc'){const [m,k]=id.split('|');const key=m+'|'+k;S.ov[key]={...(S.ov[key]||{}),off:!(S.ov[key]||{}).off};return commit()}
 else if(a==='manage'){UI.tab='charges';UI.open='b'+id;UI.who=S.charges.find(c=>String(c.id)===id).who}
 else if(a==='delinc'){S.incomes=S.incomes.filter(x=>x.id!==id);Object.keys(S.ov).filter(k=>k.endsWith('|i'+id)).forEach(k=>delete S.ov[k]);UI.confirm='';msg('Supprimé.');return commit()}

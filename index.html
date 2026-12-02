@@ -100,13 +100,23 @@ if(!user){root.innerHTML=`<div style="padding:20px;display:flex;flex-direction:c
 if(!S){root.innerHTML='<div style="padding:20px"><p>Chargement de vos données…</p><p class="s neg">'+e(err)+'</p></div>';return}
 syncNames();const K=ctx(),{M,i,R,cur}=K,C=K.C;
 const cag=S.projects.reduce((t,g)=>t+C.contrib(g,i),0),after=R.margin-cag;
+const last=new Date(+M[i].slice(0,4),+M[i].slice(5),0).getDate();
+const dayOf=(v,d)=>has(v)?Math.min(last,Math.max(1,Math.floor(n(v))||1)):d;
+const ev=[];R.ch.forEach(x=>{if(x.v)ev.push({d:dayOf(x.c.day,1),k:x.c.acct,v:-x.v,t:x.c.name,o:1})});
+['a','b'].forEach(w=>{const d=dayOf((S.pay||{})[w],last);if(R.inc[w])ev.push({d,k:w,v:R.inc[w],t:'Revenus '+NM[w],o:0});if(R.tr[w]){ev.push({d,k:w,v:-R.tr[w],t:'Virement vers le compte joint',o:2});ev.push({d,k:'j',v:R.tr[w],t:'Virement de '+NM[w],o:0})}});
+const rk=x=>x.o===2?2:(x.v<0?0:1);ev.sort((p,q)=>p.d-q.d||rk(p)-rk(q));
+const undated=R.ch.filter(x=>x.v&&!has(x.c.day)).length;
 let body='';
 if(UI.tab==='home'){
 const al=[];['a','b','j'].forEach(k=>{if(cur.end[k]<-0.004)al.push('Découvert prévu en fin de mois, '+NM[k]+' : '+f(cur.end[k]))});
+['a','b','j'].forEach(k=>{let b=cur.start[k],low=b;ev.filter(x=>x.k===k).forEach(x=>{b+=x.v;if(b<low)low=b});if(low<-0.004&&cur.end[k]>=-0.004)al.push('Risque en cours de mois, '+NM[k]+' : point bas '+f(low))});
 if(after<-0.004)al.push('Après les cagnottes, il manque '+f(-after));
 R.ch.filter(x=>x.v>=400).forEach(x=>al.push('Grosse échéance : '+x.c.name+' '+f(x.v)));
 S.charges.filter(c=>c.end===M[i]&&!c.only).forEach(c=>al.push('Dernière échéance : '+c.name));
 S.projects.filter(g=>g.due===M[i]).forEach(g=>al.push('Échéance du projet : '+g.name));
+const calHtml=['a','b','j'].map(k=>{let b=cur.start[k],low=b,ld=1;const rows=ev.filter(x=>x.k===k).map(x=>{b+=x.v;if(b<low){low=b;ld=x.d}return `<div class="row" style="font-size:13px;border-top:1px solid #E5E9EF;padding-top:6px"><span>${x.d} · ${e(x.t)}<br>${f(x.v)}</span><strong style="white-space:nowrap">${money(b)}</strong></div>`}).join('');
+return `<div class="card"><strong>${NM[k]}</strong><p class="s ${low<-0.004?'neg':''}">Point le plus bas : ${f(low)} (jour ${ld})</p><details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;color:#1D4ED8">Voir le détail du mois</summary>${rows||'<p class="s">Aucun mouvement.</p>'}</details></div>`}).join('');
+const calendar=`<h2>Calendrier des prélèvements · ${label(M[i])}</h2><p class="s">${undated?undated+' prélèvement(s) sans jour sont comptés le 1er. ':''}${!(S.pay&&S.pay.a&&S.pay.b)?'Revenus sans jour comptés le dernier jour du mois : scénario prudent. ':''}Renseignez le jour de chaque prélèvement dans « Charges ».</p><div class="card">${inp('Jour de réception des revenus de '+NM.a,'data-set="pay.a"',(S.pay||{}).a||'')}${inp('Jour de réception des revenus de '+NM.b,'data-set="pay.b"',(S.pay||{}).b||'')}</div>${calHtml}`;
 const tight=S.tight===undefined?'200':S.tight;
 const lvl=m=>m<-0.004?['Déficit','neg']:(m<n(tight)?['Juste','']:['Confortable','pos']);
 const recurring=R.income-R.ch.filter(x=>!x.c.only).reduce((t,x)=>t+x.v,0);
@@ -119,7 +129,7 @@ body=`<div class="card"><p class="s">Marge du couple · ${label(M[i])}</p><stron
 ${decision}
 <h2>Marge de chacun</h2><div class="chips">${chip(UI.hw==='a','hw','a',e(NM.a))}${chip(UI.hw==='b','hw','b',e(NM.b))}</div>${(()=>{const w=UI.hw,inc=R.inc[w],sp=R.ch.filter(x=>x.c.who===w).reduce((t,x)=>t+x.v,0);return `<div class="card"><p class="s">Marge de ${NM[w]} · ${label(M[i])}</p><strong style="font-size:26px">${money(inc-sp)}</strong><div class="row"><span>Revenus</span><span>${f(inc)}</span></div><div class="row"><span>− Charges et épargne</span><span>${f(sp)}</span></div><p class="s">Solde prévu du compte de ${NM[w]} en fin de mois : ${f(cur.end[w])}</p></div>`})()}
 <h2>Soldes prévus en fin de mois</h2>${['a','b','j'].map(k=>`<div class="card"><div class="row"><strong>${NM[k]}</strong><strong style="font-size:20px">${money(cur.end[k])}</strong></div><p class="s">Départ ${f(cur.start[k])} · variation ${f(R.delta[k])}</p></div>`).join('')}
-<h2>Rappels</h2><div class="card">${al.length?al.map(t=>`<p>• ${e(t)}</p>`).join(''):'<p class="s">Rien à signaler.</p>'}</div>`}
+<h2>Rappels</h2><div class="card">${al.length?al.map(t=>`<p>• ${e(t)}</p>`).join(''):'<p class="s">Rien à signaler.</p>'}</div>${calendar}`}
 if(UI.tab==='month'){
 const sbv=(k)=>((S.sb||{})[M[i]]||{})[k]||'';
 const firstTxt=i===0?`<div class="card">${inp('Compte '+NM.a+' (€)','data-set="start.a"',S.start.a,'numneg')}${inp('Compte '+NM.b+' (€)','data-set="start.b"',S.start.b,'numneg')}${inp('Compte joint (€)','data-set="start.j"',S.start.j,'numneg')}</div>`:`<div class="card"><p class="s">Le solde est repris du mois précédent. Saisissez le vrai solde de votre banque pour le corriger ; laissez vide pour garder le report.</p>${['a','b','j'].map(k=>inp(NM[k]+' (€) · reporté : '+f(cur.carried[k]),`data-sb="${M[i]}|${k}"`,sbv(k),'numneg')).join('')}<p class="s">Solde de départ utilisé : ${['a','b','j'].map(k=>NM[k]+' '+f(cur.start[k])).join(' · ')}</p><button class="alt" data-act="sbreset">Revenir aux soldes reportés</button></div>`;
@@ -158,7 +168,7 @@ const more=`<button class="chip ${UI.tab==='more'?'on':''}" style="position:abso
 root.innerHTML=`<header><div class="row"><h1>Nos finances</h1><span class="s" role="status">${err?'⚠ '+e(err):(dirty?'Enregistrement…':'Enregistré')}</span></div><div style="display:flex;gap:6px;align-items:flex-end"><button class="alt" style="width:44px" aria-label="Mois précédent" data-act="prev">‹</button><label class="f" style="flex:1">Budget du mois<select data-act-change="month">${M.map((id,k)=>`<option value="${k}" ${k===i?'selected':''}>${label(id)}</option>`).join('')}</select></label><button class="alt" style="width:44px" aria-label="Mois suivant" data-act="next">›</button></div></header><main>${UI.msg?`<p class="s" role="status" style="color:#1E3A8A">${e(UI.msg)}</p>`:''}${body}</main><nav>${tabs.map(t=>chip(UI.tab===t[0],'tab',t[0],t[1])).join('')}</nav>`;
 if(UI.tab!=='more'&&false)root.insertAdjacentHTML('beforeend',more);
 }
-const setPath=(p,v)=>{const k=p.split('.');if(k[0]==='names'&&!S.names)S.names={a:'Plat',b:'Lily'};if(k.length===1)S[k[0]]=v;else S[k[0]][k[1]]=v};
+const setPath=(p,v)=>{const k=p.split('.');if(k[0]==='pay'&&!S.pay)S.pay={a:'',b:''};if(k[0]==='names'&&!S.names)S.names={a:'Plat',b:'Lily'};if(k.length===1)S[k[0]]=v;else S[k[0]][k[1]]=v};
 const upd=(list,id,k,v)=>{const o=S[list].find(x=>String(x.id)===String(id));if(o)o[k]=v};
 document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;
 if(t.dataset.f){UI.f[t.dataset.f]=t.value;return}

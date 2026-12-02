@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nos finances - test</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#F3F5F8;color:#172033}
+main{max-width:480px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button{min-height:48px;border:0;border-radius:12px;background:#1D4ED8;color:#fff;font-size:16px;font-weight:600}
+button.alt{background:#fff;color:#172033;border:1px solid #8A94A6}
+input{height:44px;border:1px solid #8A94A6;border-radius:10px;padding:0 12px;font-size:16px}
+p{margin:0}.s{font-size:13px;color:#4B5568}.err{color:#B42318}
+</style>
+</head>
+<body>
+<main>
+<h1 style="margin:0;font-size:22px">Nos finances · test</h1>
+<div class="card" id="login">
+<p>Connectez-vous avec votre compte Google pour tester la sauvegarde et la synchronisation.</p>
+<button id="in">Se connecter avec Google</button>
+<p class="s err" id="err" role="status"></p>
+</div>
+<div id="app" hidden>
+<div class="card">
+<p>Connecté : <strong id="who"></strong></p>
+<label class="s" for="note">Message de test (donnée fictive, sans montant réel)</label>
+<input id="note" placeholder="Ex. Bonjour, test 1">
+<button id="save">Enregistrer</button>
+<button class="alt" id="out">Se déconnecter</button>
+</div>
+<div class="card"><strong>Messages synchronisés</strong><div id="list"></div>
+<p class="s">Ouvrez cette page sur l'autre téléphone : le message doit apparaître seul.</p></div>
+</div>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyC2X9NsSjkkbIA84GUYLHq-nGSEYaSsa7I",
+  authDomain: "nos-finances-319fb.firebaseapp.com",
+  projectId: "nos-finances-319fb",
+  storageBucket: "nos-finances-319fb.firebasestorage.app",
+  messagingSenderId: "895556609765",
+  appId: "1:895556609765:web:87d90bfbae400c9610960c"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+let stop = null;
+
+$("in").onclick = async () => {
+  $("err").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $("err").textContent = "Connexion impossible : " + e.code; }
+};
+$("out").onclick = () => signOut(auth);
+$("save").onclick = async () => {
+  const t = $("note").value.trim(); if (!t) return;
+  try {
+    await addDoc(collection(db, "foyer", "test", "messages"), { text: t, by: auth.currentUser.email, at: serverTimestamp() });
+    $("note").value = "";
+  } catch (e) { $("list").innerHTML = '<p class="err">Écriture refusée : ' + e.code + '</p>'; }
+};
+onAuthStateChanged(auth, user => {
+  if (stop) { stop(); stop = null; }
+  $("login").hidden = !!user; $("app").hidden = !user;
+  if (!user) return;
+  $("who").textContent = user.email;
+  stop = onSnapshot(query(collection(db, "foyer", "test", "messages"), orderBy("at", "desc")),
+    snap => {
+      $("list").innerHTML = "";
+      snap.forEach(d => { const m = d.data(), p = document.createElement("p");
+        p.textContent = m.text + " (" + m.by + ")"; $("list").appendChild(p); });
+      if (snap.empty) $("list").innerHTML = '<p class="s">Aucun message.</p>';
+    },
+    e => { $("list").innerHTML = '<p class="err">Lecture refusée : ' + e.code + ' (règles à publier, ou compte non autorisé)</p>'; });
+});
+</script>
+</body>
+</html>

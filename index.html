@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#F3F5F8;color:#172033}
 #root{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
-header{padding:12px 16px 8px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;background:#F3F5F8;z-index:2}
+header{padding:12px 16px 10px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;background:var(--ac,#1D4ED8);color:#fff;z-index:2;border-radius:0 0 16px 16px}header .s,header .f,header h1{color:#fff}
 main{flex:1;padding:4px 14px 90px;display:flex;flex-direction:column;gap:10px}
 nav{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;background:#fff;border-top:1px solid #DCE1E8;padding:8px;display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
 nav .chip{font-size:10.5px}
@@ -17,13 +17,13 @@ nav .chip{font-size:10.5px}
 .s{margin:0;font-size:13px;color:#4B5568}p{margin:0}h2{margin:6px 0 0;font-size:17px}h1{margin:0;font-size:21px}
 .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#4B5568}
 input,select{height:44px;border:1px solid #8A94A6;border-radius:10px;padding:0 10px;font-size:16px;width:100%;background:#fff;color:#172033}
-.btn{min-height:46px;border:0;border-radius:12px;background:#1D4ED8;color:#fff;font-size:15px;font-weight:600;padding:0 12px}
+.btn{min-height:46px;border:0;border-radius:12px;background:var(--ac,#1D4ED8);color:#fff;font-size:15px;font-weight:600;padding:0 12px}
 .alt{min-height:44px;border:1px solid #8A94A6;border-radius:10px;background:#fff;color:#172033;font-size:14px;padding:0 10px}
 .del{min-height:44px;border:1px solid #B42318;border-radius:10px;background:#fff;color:#B42318;font-size:14px;font-weight:600}
 .line{min-height:44px;background:none;border:0;padding:0;font-size:15px;color:#172033;text-align:left;width:100%;cursor:pointer}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .chip{min-height:44px;border:1px solid #C5CEDB;border-radius:10px;font-size:12px;font-weight:600;color:#1E3A8A;background:#fff;padding:0}
-.chip.on{background:#DBE6FE}.neg{color:#B42318}.pos{color:#166534}
+.chip.on{background:var(--ac,#1D4ED8);color:#fff;border-color:var(--ac,#1D4ED8)}a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.neg{color:#B42318}.pos{color:#166534}
 .bar{height:8px;border-radius:4px}
 </style>
 </head>
@@ -73,6 +73,7 @@ let bal={a:n(S.start.a),b:n(S.start.b),j:n(S.start.j)};
 const chain=M.map((_,k)=>{const R=month(k,true),carried={...bal},st={...bal},sb=(S.sb||{})[M[k]]||{};['a','b','j'].forEach(q=>{if(k>0&&has(sb[q]))st[q]=n(sb[q])});['a','b','j'].forEach(q=>bal[q]=st[q]+R.delta[q]);return {start:st,carried,end:{...bal},R}});
 const contrib=(g,k)=>{const a=idx(g.from||'2026-12'),d=idx(g.due);return k<a||k>d?0:Math.max(0,n(g.target)-n(g.saved))/(d-a+1)};
 return {chain,month,contrib,O,cPlan,iPlan,active,iActive,pick};}
+
 
 const X=[['Janvier',7237.56,7349.08,-493,381.48],['Février',8634.29,7877.98,1162,-405.69],['Mars',6245.29,8022.08,-1227,-549.79],['Avril',9385.29,9092.98,450.02,-157.71],['Mai',8968.29,8072.66,1474.02,-578.39],['Juin',6753.29,8490.52,-1091.98,-645.25],['Juillet',8458.29,10114.71,-318.61,-1337.81],['Août',6245.29,8771.08,-1261.98,-1263.81],['Septembre',6354.29,7730.08,-1317.98,-57.81],['Octobre',7492.29,8911.08,-1225.98,-192.81],['Novembre',7499.29,8403.08,-775.98,-127.81]];
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -162,8 +163,8 @@ const all=X.map(x=>({id:'x'+x[0],y:'2026',title:x[0]+' 2026 · Excel',inc:x[1],s
 M.forEach((id,k)=>{const a=C.month(k,false);all.push({id,y:id.slice(0,4),title:label(id)+' · prévu',inc:a.income,spend:a.spend,margin:a.margin,pa:a.pa,pb:a.pb,lines:a.lines})});
 const years=[...new Set(all.map(x=>x.y))],hy=years.includes(UI.hyear)?UI.hyear:years[0],sh=all.filter(x=>x.y===hy),mx=Math.max(1,...sh.map(x=>Math.abs(x.margin)));
 body=`${sel('Année','data-ui="hyear"',hy,years.map(y=>[y,y]))}<h2>Évolution de la marge</h2><p class="s">2026 jusqu'à novembre : totaux de votre Excel. Ensuite : prévisions. Touchez un mois.</p><div class="card">${sh.map(x=>`<div style="display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #E5E9EF;padding-bottom:6px"><button class="line" aria-expanded="${UI.hist===x.id}" data-act="hist" data-id="${x.id}"><span class="row"><span style="font-size:14px">${e(x.title)}</span><strong>${money(x.margin)}</strong></span><span class="bar" style="display:block;background:${x.margin<0?'#B42318':'#166534'};width:${Math.max(2,Math.round(Math.abs(x.margin)/mx*100))}%"></span></button>${UI.hist===x.id?`<div class="row"><span>Revenus</span><span>${f(x.inc)}</span></div><div class="row"><span>Dépenses et épargne</span><span>${f(x.spend)}</span></div><div class="row"><span>Marge ${e(NM.a)}</span><span>${f(x.pa)}</span></div><div class="row"><span>Marge ${e(NM.b)}</span><span>${f(x.pb)}</span></div>${x.lines.map(l=>`<div class="row" style="font-size:14px"><span>${e(l.label)}</span><span>${f(l.v)}</span></div>`).join('')}`:''}</div>`).join('')}</div>`}
-if(UI.tab==='more'){body=`<h2>Réglages</h2><div class="card"><strong>Noms affichés</strong><p class="s">Modifiés ici, ils changent partout : accueil, mois, charges, historique. Les libellés que vous avez saisis vous-mêmes (par exemple « Épargne Lily ») ne changent pas, à renommer dans « Charges ».</p>${inp('Premier prénom','data-set="names.a"',NM.a,'text')}${inp('Deuxième prénom','data-set="names.b"',NM.b,'text')}</div><div class="card"><p>Connecté : <strong>${e(user.email)}</strong></p><p class="s">Vos données sont enregistrées automatiquement et partagées entre vos deux téléphones. Si vous modifiez en même temps, la dernière modification l'emporte.</p><button class="btn" data-act="export">Télécharger une copie de secours</button><button class="alt" data-act="logout">Se déconnecter</button></div>`}
-const tabs=[['home','Accueil'],['month','Mois'],['charges','Charges'],['projects','Projets'],['hist','Histor.'],['more','Réglages']];
+if(UI.tab==='more'){body=`<h2>Réglages</h2><div class="card" style="border-left:6px solid #15803D"><strong>Notre famille</strong><p class="s">Agenda, activités, tâches des enfants, courses et repas, partagés avec toute la famille.</p><a class="btn" href="famille.html">Ouvrir Notre famille</a></div><div class="card"><strong>Noms affichés</strong><p class="s">Modifiés ici, ils changent partout : accueil, mois, charges, historique. Les libellés que vous avez saisis vous-mêmes (par exemple « Épargne Lily ») ne changent pas, à renommer dans « Charges ».</p>${inp('Premier prénom','data-set="names.a"',NM.a,'text')}${inp('Deuxième prénom','data-set="names.b"',NM.b,'text')}</div><div class="card"><p>Connecté : <strong>${e(user.email)}</strong></p><p class="s">Vos données sont enregistrées automatiquement et partagées entre vos deux téléphones. Si vous modifiez en même temps, la dernière modification l'emporte.</p><button class="btn" data-act="export">Télécharger une copie de secours</button><button class="alt" data-act="logout">Se déconnecter</button></div>`}
+const tabs=[['home','Accueil'],['month','Mois'],['charges','Charges'],['projects','Projets'],['hist','Histor.'],['more','Réglages']];const ACC={home:'#1D4ED8',month:'#0E7490',charges:'#C2410C',projects:'#15803D',hist:'#7C3AED',more:'#4B5568'};root.style.setProperty('--ac',ACC[UI.tab]||'#1D4ED8');
 const more=`<button class="chip ${UI.tab==='more'?'on':''}" style="position:absolute;right:14px;top:14px;width:auto;padding:0 12px" data-act="tab" data-id="more">Compte</button>`;
 root.innerHTML=`<header><div class="row"><h1>Nos finances</h1><span class="s" role="status">${err?'⚠ '+e(err):(dirty?'Enregistrement…':'Enregistré')}</span></div><div style="display:flex;gap:6px;align-items:flex-end"><button class="alt" style="width:44px" aria-label="Mois précédent" data-act="prev">‹</button><label class="f" style="flex:1">Budget du mois<select data-act-change="month">${M.map((id,k)=>`<option value="${k}" ${k===i?'selected':''}>${label(id)}</option>`).join('')}</select></label><button class="alt" style="width:44px" aria-label="Mois suivant" data-act="next">›</button></div></header><main>${UI.msg?`<p class="s" role="status" style="color:#1E3A8A">${e(UI.msg)}</p>`:''}${body}</main><nav>${tabs.map(t=>chip(UI.tab===t[0],'tab',t[0],t[1])).join('')}</nav>`;
 if(UI.tab!=='more'&&false)root.insertAdjacentHTML('beforeend',more);

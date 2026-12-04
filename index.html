@@ -51,7 +51,7 @@ c(31,'b','Alimentation du foyer',600),c(32,'b','Cantine Irina et Ethan',72),c(33
 ch.find(x=>x.id===17).end='2027-05';ch.find(x=>x.id===20).end='2027-03';
 ch.push({...c(60,'b','Débit différé Lily',748),only:'2026-12'});
 return {names:{a:'Plat',b:'Lily'},start:{a:'-650',b:'-500',j:'392'},charges:ch,
-incomes:[['sal','a','Salaire net',2249],['frais','a','Remboursement de frais',1256],['part','a','Part bénéfice',1100],['salL','b','Salaire',1951],['caf','b','CAF',172.29]].map(x=>({id:x[0],who:x[1],name:x[2],amt:String(x[3]),only:''})),
+incomes:[['sal','a','Salaire net',2249],['frais','a','Remboursement de frais',1256],['part','a','Part bénéfice',1100],['salL','b','Salaire',1951],['caf','b','CAF',172.29]].map(x=>({id:x[0],who:x[1],name:x[2],amt:String(x[3]),only:'',day:({sal:'5',frais:'6',part:'9'})[x[0]]||''})),
 ov:{},tr:{},projects:[{id:1,name:"Vacances d'été",target:'6000',saved:'',due:'2027-07',from:'2026-12'},{id:2,name:'Noël 2026',target:'1000',saved:'',due:'2026-12',from:'2026-12'},{id:3,name:'Noël 2027',target:'2000',saved:'',due:'2027-12',from:'2027-01'}]};}
 function monthList(S,m){const d=new Date(),ni=idx(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
 const end=Math.max(ni+12,m+12,...S.projects.map(g=>idx(g.due)),...S.charges.filter(c=>c.only).map(c=>idx(c.only)));return Array.from({length:end+1},(_,k)=>mid(k))}
@@ -63,7 +63,7 @@ const iActive=(x,k)=>!x.only||x.only===M[k];
 const iPlan=(x,k)=>{if(!x.only){for(let q=k;q>=0;q--){const p=O(q,'i'+x.id).p;if(p!==undefined)return p}return x.amt}const p=O(k,'i'+x.id).p;return p!==undefined?p:x.amt};
 const pick=(o,plan,real)=>real&&has(o.r)?n(o.r):plan;
 const month=(k,real)=>{const R={inc:{a:0,b:0},out:{a:0,b:0,j:0},tr:{a:0,b:0},joint:{a:0,b:0},sav:0,lines:[],ch:[]};
-S.incomes.filter(x=>iActive(x,k)).forEach(x=>{const o=O(k,'i'+x.id);if(o.off)return;const v=pick(o,n(iPlan(x,k)),real);R.inc[x.who]+=v;R.lines.push({label:x.name+' · '+NM[x.who],v})});
+S.incomes.filter(x=>iActive(x,k)).forEach(x=>{const o=O(k,'i'+x.id);if(o.off)return;const v=pick(o,n(iPlan(x,k)),real);R.inc[x.who]+=v;R.lines.push({label:x.name+' · '+NM[x.who],v,x})});
 S.charges.filter(c=>active(c,k)).forEach(c=>{const o=O(k,'c'+c.id);if(o.off)return;const p=cPlan(c,k),v=pick(o,p,real);R.out[c.acct]+=v;if(c.acct==='j')R.joint[c.who]+=p;if(c.cat==='s')R.sav+=v;R.ch.push({c,v})});
 ['a','b'].forEach(w=>{const t=S.tr[M[k]+'|'+w];R.tr[w]=has(t)?n(t):R.joint[w]});
 R.pa=R.inc.a-R.ch.filter(x=>x.c.who==='a').reduce((t,x)=>t+x.v,0);R.pb=R.inc.b-R.ch.filter(x=>x.c.who==='b').reduce((t,x)=>t+x.v,0);
@@ -79,7 +79,7 @@ const X=[['Janvier',7237.56,7349.08,-493,381.48],['Février',8634.29,7877.98,116
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const root=document.getElementById('root');
 let S=null,user=null,timer=null,saving=false,dirty=false,err='';
-let UI={tab:'home',m:0,who:'a',open:'',confirm:'',adding:false,msg:'',hyear:'2026',hw:'a',hist:'',f:{iRep:'once',iWho:'a',cWho:'a',cAcct:'a',cRep:'once',nWho:'a',nAcct:'a',nCat:'c',pDue:'2027-07'}};
+let UI={fo:'',tab:'home',m:0,who:'a',open:'',confirm:'',adding:false,msg:'',hyear:'2026',hw:'a',hist:'',f:{iRep:'once',iWho:'a',cWho:'a',cAcct:'a',cRep:'once',nWho:'a',nAcct:'a',nCat:'c',pDue:'2027-07'}};
 const save=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(async()=>{try{saving=true;await setDoc(REF,{json:JSON.stringify(S),by:user.email,at:serverTimestamp()});dirty=false;err=''}catch(x){err='Sauvegarde impossible : '+x.code}saving=false;render()},600)};
 const commit=()=>{save();render()};
 const msg=t=>{UI.msg=t};
@@ -94,6 +94,7 @@ const KD={fix:['#1D4ED8','Fixe'],one:['#B45309','Ponctuelle'],end:['#7C3AED','Av
 const kind=c=>c.only?'one':(c.end?'end':'fix');
 const badge=c=>{const k=KD[kind(c)];return `<span style="display:inline-block;font-size:11px;font-weight:700;color:${k[0]};border:1px solid ${k[0]};border-radius:6px;padding:0 6px">${k[1]}</span>`};
 const legend=`<div class="card" style="flex-direction:row;flex-wrap:wrap;gap:8px 14px"><span class="s">Repères :</span>${Object.values(KD).map(k=>`<span style="font-size:13px;color:${k[0]};font-weight:700"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${k[0]};vertical-align:-1px"></span> ${k[1]}</span>`).join('')}</div>`;
+const fo=(k,t,h)=>UI.fo===k?h:`<button class="btn" data-act="fopen" data-id="${k}">+ ${t}</button>`;
 const accts=()=>[['a','Compte '+NM.a],['b','Compte '+NM.b],['j','Compte joint']];
 function render(){
 const act=document.activeElement;
@@ -104,9 +105,12 @@ const cag=S.projects.reduce((t,g)=>t+C.contrib(g,i),0),after=R.margin-cag;
 const last=new Date(+M[i].slice(0,4),+M[i].slice(5),0).getDate();
 const dayOf=(v,d)=>has(v)?Math.min(last,Math.max(1,Math.floor(n(v))||1)):d;
 const ev=[];R.ch.forEach(x=>{if(x.v)ev.push({d:dayOf(x.c.day,1),k:x.c.acct,v:-x.v,t:x.c.name,o:1})});
-['a','b'].forEach(w=>{const d=dayOf((S.pay||{})[w],last);if(R.inc[w])ev.push({d,k:w,v:R.inc[w],t:'Revenus '+NM[w],o:0});if(R.tr[w]){ev.push({d,k:w,v:-R.tr[w],t:'Virement vers le compte joint',o:2});ev.push({d,k:'j',v:R.tr[w],t:'Virement de '+NM[w],o:0})}});
+const incDay=x=>has(x.day)?dayOf(x.day,last):(S.pay&&has(S.pay[x.who])?dayOf(S.pay[x.who],last):last);
+R.lines.forEach(l=>{if(l.v)ev.push({d:incDay(l.x),k:l.x.who,v:l.v,t:l.x.name,o:0})});
+const trDay=w=>{if(has((S.trday||{})[w]))return dayOf(S.trday[w],last);const q=R.lines.find(l=>l.x.who===w&&l.v);return q?incDay(q.x):last};
+['a','b'].forEach(w=>{if(R.tr[w]){const d=trDay(w);ev.push({d,k:w,v:-R.tr[w],t:'Virement vers le compte joint',o:2});ev.push({d,k:'j',v:R.tr[w],t:'Virement de '+NM[w],o:0})}});
 const rk=x=>x.o===2?2:(x.v<0?0:1);ev.sort((p,q)=>p.d-q.d||rk(p)-rk(q));
-const undated=R.ch.filter(x=>x.v&&!has(x.c.day)).length;
+const undated=R.ch.filter(x=>x.v&&!has(x.c.day)).length,noday=R.lines.filter(l=>l.v&&!has(l.x.day)&&!(S.pay&&has(S.pay[l.x.who]))).length;
 let body='';
 if(UI.tab==='home'){
 const al=[];['a','b','j'].forEach(k=>{if(cur.end[k]<-0.004)al.push('Découvert prévu en fin de mois, '+NM[k]+' : '+f(cur.end[k]))});
@@ -117,7 +121,7 @@ S.charges.filter(c=>c.end===M[i]&&!c.only).forEach(c=>al.push('Dernière échéa
 S.projects.filter(g=>g.due===M[i]).forEach(g=>al.push('Échéance du projet : '+g.name));
 const calHtml=['a','b','j'].map(k=>{let b=cur.start[k],low=b,ld=1;const rows=ev.filter(x=>x.k===k).map(x=>{b+=x.v;if(b<low){low=b;ld=x.d}return `<div class="row" style="font-size:13px;border-top:1px solid #E5E9EF;padding-top:6px"><span>${x.d} · ${e(x.t)}<br>${f(x.v)}</span><strong style="white-space:nowrap">${money(b)}</strong></div>`}).join('');
 return `<div class="card"><strong>${NM[k]}</strong><p class="s ${low<-0.004?'neg':''}">Point le plus bas : ${f(low)} (jour ${ld})</p><details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;color:#1D4ED8">Voir le détail du mois</summary>${rows||'<p class="s">Aucun mouvement.</p>'}</details></div>`}).join('');
-const calendar=`<h2>Calendrier des prélèvements · ${label(M[i])}</h2><p class="s">${undated?undated+' prélèvement(s) sans jour sont comptés le 1er. ':''}${!(S.pay&&S.pay.a&&S.pay.b)?'Revenus sans jour comptés le dernier jour du mois : scénario prudent. ':''}Renseignez le jour de chaque prélèvement dans « Charges ».</p><div class="card">${inp('Jour de réception des revenus de '+NM.a,'data-set="pay.a"',(S.pay||{}).a||'')}${inp('Jour de réception des revenus de '+NM.b,'data-set="pay.b"',(S.pay||{}).b||'')}</div>${calHtml}`;
+const calendar=`<h2>Calendrier des prélèvements · ${label(M[i])}</h2><p class="s">${undated?undated+' prélèvement(s) sans jour sont comptés le 1er. ':''}${noday?noday+' revenu(s) sans jour de réception comptés le dernier jour du mois (scénario prudent) : réglez-le dans l\'onglet « Mois ». ':''}Renseignez le jour de chaque prélèvement dans « Charges ».</p><div class="card"><p class="s">Le jour de réception se règle sur chaque revenu, dans l'onglet « Mois ». Par défaut, le virement vers le compte joint part le jour du premier revenu de la personne.</p>${inp('Jour du virement de '+NM.a+' vers le compte joint (facultatif)','data-set="trday.a"',(S.trday||{}).a||'')}${inp('Jour du virement de '+NM.b+' vers le compte joint (facultatif)','data-set="trday.b"',(S.trday||{}).b||'')}</div>${calHtml}`;
 const tight=S.tight===undefined?'200':S.tight;
 const lvl=m=>m<-0.004?['Déficit','neg']:(m<n(tight)?['Juste','']:['Confortable','pos']);
 const recurring=R.income-R.ch.filter(x=>!x.c.only).reduce((t,x)=>t+x.v,0);
@@ -135,15 +139,15 @@ if(UI.tab==='month'){
 const sbv=(k)=>((S.sb||{})[M[i]]||{})[k]||'';
 const firstTxt=i===0?`<div class="card">${inp('Compte '+NM.a+' (€)','data-set="start.a"',S.start.a,'numneg')}${inp('Compte '+NM.b+' (€)','data-set="start.b"',S.start.b,'numneg')}${inp('Compte joint (€)','data-set="start.j"',S.start.j,'numneg')}</div>`:`<div class="card"><p class="s">Le solde est repris du mois précédent. Saisissez le vrai solde de votre banque pour le corriger ; laissez vide pour garder le report.</p>${['a','b','j'].map(k=>inp(NM[k]+' (€) · reporté : '+f(cur.carried[k]),`data-sb="${M[i]}|${k}"`,sbv(k),'numneg')).join('')}<p class="s">Solde de départ utilisé : ${['a','b','j'].map(k=>NM[k]+' '+f(cur.start[k])).join(' · ')}</p><button class="alt" data-act="sbreset">Revenir aux soldes reportés</button></div>`;
 const inc=S.incomes.filter(x=>C.iActive(x,i)).map(x=>{const key='i'+x.id,full=M[i]+'|'+key,o=C.O(i,key),open=UI.open===full;
-return `<div class="card"><strong>${e(x.name)} · ${NM[x.who]}</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${inp('Prévu (€)',`data-ov="${full}|p"`,C.iPlan(x,i),'numneg')}${inp('Réel (€)',`data-ov="${full}|r"`,o.r||'','numneg')}</div><button class="alt" data-act="offi" data-id="${full}">${o.off?'Non compté':'Compté'} (toucher pour changer)</button><button class="alt" data-act="open" data-id="${full}">${open?'Fermer':'Modifier le nom ou supprimer'}</button>${open?inp('Nom du revenu',`data-inc="${x.id}|name"`,x.name,'text')+delBtn(full,'Supprimer ce revenu de tous les mois','delinc',x.id):''}</div>`}).join('');
+return `<div class="card"><strong>${e(x.name)} · ${NM[x.who]}</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${inp('Prévu (€)',`data-ov="${full}|p"`,C.iPlan(x,i),'numneg')}${inp('Réel (€)',`data-ov="${full}|r"`,o.r||'','numneg')}</div>${inp('Jour de réception (1 à 31)',`data-inc="${x.id}|day"`,x.day||'')}<button class="alt" data-act="offi" data-id="${full}">${o.off?'Non compté':'Compté'} (toucher pour changer)</button><button class="alt" data-act="open" data-id="${full}">${open?'Fermer':'Modifier le nom ou supprimer'}</button>${open?inp('Nom du revenu',`data-inc="${x.id}|name"`,x.name,'text')+delBtn(full,'Supprimer ce revenu de tous les mois','delinc',x.id):''}</div>`}).join('');
 const rows=S.charges.filter(c=>c.who===UI.who&&C.active(c,i)).map(c=>{const key='c'+c.id,full=M[i]+'|'+key,o=C.O(i,key),open=UI.open===full;
 return `<div style="border-bottom:1px solid #E5E9EF;border-left:6px solid ${KD[kind(c)][0]};padding-left:8px;display:flex;flex-direction:column;gap:8px;padding-bottom:6px"><button class="line row" aria-expanded="${open}" data-act="open" data-id="${full}"><span>${e(c.name)} ${badge(c)}<br><span class="s" style="color:#1D4ED8">${open?'Fermer':'Modifier ou supprimer'}</span></span><span style="white-space:nowrap">${o.off?'Non compté':f(C.pick(o,C.cPlan(c,i),true))}</span></button>${open?inp('Prévu ce mois (€)',`data-ov="${full}|p"`,has(o.p)?o.p:c.amt,'numneg')+inp('Réel (€)',`data-ov="${full}|r"`,o.r||'','numneg')+`<button class="alt" data-act="offc" data-id="${full}">${o.off?'Recompter cette ligne':'Déjà comptée ailleurs : exclure'}</button>`+(c.only?inp('Libellé',`data-ch="${c.id}|name"`,c.name,'text')+delBtn(full,'Supprimer cette dépense','delch',c.id):`<button class="alt" data-act="manage" data-id="${c.id}">Modifier ou supprimer la charge fixe</button>`):''}</div>`}).join('');
 const F=UI.f;
 body=`<h2>Soldes de départ</h2>${firstTxt}<h2>Revenus</h2><p class="s">Un montant prévu est repris les mois suivants jusqu'à votre prochaine modification. Le réel, s'il est saisi, remplace le prévu.</p>${inc}
-<div class="card"><strong>Ajouter un revenu</strong>${inp('Type','data-f="iName"',F.iName||'','text')}${inp('Montant (€)','data-f="iAmt"',F.iAmt||'')}${sel('Pour','data-f="iWho"',F.iWho,[['a',NM.a],['b',NM.b]])}${sel('Fréquence','data-f="iRep"',F.iRep,[['once','Ce mois seulement'],['rep','À partir de ce mois']])}<button class="btn" data-act="addinc">Ajouter ce revenu</button></div>
+${fo('inc','Ajouter un revenu',`<div class="card"><strong>Ajouter un revenu</strong>${inp('Type','data-f="iName"',F.iName||'','text')}${inp('Montant (€)','data-f="iAmt"',F.iAmt||'')}${sel('Pour','data-f="iWho"',F.iWho,[['a',NM.a],['b',NM.b]])}${inp('Jour de réception (facultatif, 1 à 31)','data-f="iDay"',F.iDay||'')}${sel('Fréquence','data-f="iRep"',F.iRep,[['once','Ce mois seulement'],['rep','À partir de ce mois']])}<button class="btn" data-act="addinc">Ajouter ce revenu</button><button class="alt" data-act="fclose">Annuler</button></div>`)}
 <h2>Dépenses du mois</h2><p class="s">Anti double compte : un achat payé par débit différé, PayPal ou Floa se compte une seule fois. Excluez l'autre ligne.</p>
 <div class="chips">${chip(UI.who==='a','who','a',e(NM.a))}${chip(UI.who==='b','who','b',e(NM.b))}</div>${legend}<div class="card">${rows||'<p class="s">Aucune ligne.</p>'}</div>
-<div class="card"><strong>Ajouter une dépense</strong>${inp('Libellé','data-f="cName"',F.cName||'','text')}${inp('Montant (€)','data-f="cAmt"',F.cAmt||'')}${sel('Responsable','data-f="cWho"',F.cWho,[['a',NM.a],['b',NM.b]])}${sel('Payée depuis','data-f="cAcct"',F.cAcct,accts())}${sel('Fréquence','data-f="cRep"',F.cRep,[['once','Ce mois seulement'],['rep','Chaque mois à partir de celui-ci']])}<button class="btn" data-act="addch">Ajouter la dépense</button></div>`}
+${fo('exp','Ajouter une dépense',`<div class="card"><strong>Ajouter une dépense</strong>${inp('Libellé','data-f="cName"',F.cName||'','text')}${inp('Montant (€)','data-f="cAmt"',F.cAmt||'')}${sel('Responsable','data-f="cWho"',F.cWho,[['a',NM.a],['b',NM.b]])}${sel('Payée depuis','data-f="cAcct"',F.cAcct,accts())}${sel('Fréquence','data-f="cRep"',F.cRep,[['once','Ce mois seulement'],['rep','Chaque mois à partir de celui-ci']])}<button class="btn" data-act="addch">Ajouter la dépense</button><button class="alt" data-act="fclose">Annuler</button></div>`)}`}
 if(UI.tab==='charges'){
 const F=UI.f;
 const rows=S.charges.filter(c=>c.who===UI.who&&!c.only).map(c=>{const open=UI.open==='b'+c.id;
@@ -157,7 +161,7 @@ if(UI.tab==='projects'){
 const F=UI.f;
 body=`<h2>Projets et cagnottes</h2><div class="card"><p class="s">À mettre de côté en ${label(M[i])}</p><strong style="font-size:28px">${f(cag)}</strong><p class="s">Réparti à parts égales du début de la cagnotte à l'échéance.</p></div>
 ${S.projects.map(g=>{const pct=n(g.target)>0?Math.min(100,Math.round(n(g.saved)/n(g.target)*100)):0;return `<div class="card"><div class="row"><strong>${e(g.name)}</strong><span>${f(C.contrib(g,i))} ce mois</span></div><div style="height:10px;background:#E5E9EF;border-radius:5px"><div style="height:10px;border-radius:5px;background:#1D4ED8;width:${pct}%"></div></div><p class="s">Financé : ${pct} %</p>${inp('Nom du projet',`data-pr="${g.id}|name"`,g.name,'text')}${inp('Montant (€)',`data-pr="${g.id}|target"`,g.target)}${inp('Déjà mis de côté (€)',`data-pr="${g.id}|saved"`,g.saved,'numneg')}${inp('Début de la cagnotte',`data-pr="${g.id}|from"`,g.from||'2026-12','month')}${inp('Dernier mois pour financer',`data-pr="${g.id}|due"`,g.due,'month')}<button class="alt" data-act="renew" data-id="${g.id}">Recréer pour l'année suivante</button>${delBtn('p'+g.id,'Supprimer ce projet','delpr',g.id)}</div>`}).join('')}
-<div class="card"><strong>Nouveau projet</strong>${inp('Nom','data-f="pName"',F.pName||'','text')}${inp('Montant (€)','data-f="pAmt"',F.pAmt||'')}${inp('Dernier mois pour financer','data-f="pDue"',F.pDue||'','month')}<button class="btn" data-act="addpr">Créer le projet</button></div>`}
+${fo('proj','Ajouter un projet',`<div class="card"><strong>Nouveau projet</strong>${inp('Nom','data-f="pName"',F.pName||'','text')}${inp('Montant (€)','data-f="pAmt"',F.pAmt||'')}${inp('Dernier mois pour financer','data-f="pDue"',F.pDue||'','month')}<button class="btn" data-act="addpr">Créer le projet</button><button class="alt" data-act="fclose">Annuler</button></div>`)}`}
 if(UI.tab==='hist'){
 const all=X.map(x=>({id:'x'+x[0],y:'2026',title:x[0]+' 2026 · Excel',inc:x[1],spend:x[2],margin:x[1]-x[2],pa:x[3],pb:x[4],lines:[]}));
 M.forEach((id,k)=>{const a=C.month(k,false);all.push({id,y:id.slice(0,4),title:label(id)+' · prévu',inc:a.income,spend:a.spend,margin:a.margin,pa:a.pa,pb:a.pb,lines:a.lines})});
@@ -169,7 +173,7 @@ const more=`<button class="chip ${UI.tab==='more'?'on':''}" style="position:abso
 root.innerHTML=`<header><div class="row"><h1>Nos finances</h1><span class="s" role="status">${err?'⚠ '+e(err):(dirty?'Enregistrement…':'Enregistré')}</span></div><div style="display:flex;gap:6px;align-items:flex-end"><button class="alt" style="width:44px" aria-label="Mois précédent" data-act="prev">‹</button><label class="f" style="flex:1">Budget du mois<select data-act-change="month">${M.map((id,k)=>`<option value="${k}" ${k===i?'selected':''}>${label(id)}</option>`).join('')}</select></label><button class="alt" style="width:44px" aria-label="Mois suivant" data-act="next">›</button></div></header><main>${UI.msg?`<p class="s" role="status" style="color:#1E3A8A">${e(UI.msg)}</p>`:''}${body}</main><nav>${tabs.map(t=>chip(UI.tab===t[0],'tab',t[0],t[1])).join('')}</nav>`;
 if(UI.tab!=='more'&&false)root.insertAdjacentHTML('beforeend',more);
 }
-const setPath=(p,v)=>{const k=p.split('.');if(k[0]==='pay'&&!S.pay)S.pay={a:'',b:''};if(k[0]==='names'&&!S.names)S.names={a:'Plat',b:'Lily'};if(k.length===1)S[k[0]]=v;else S[k[0]][k[1]]=v};
+const setPath=(p,v)=>{const k=p.split('.');if(k[0]==='pay'&&!S.pay)S.pay={a:'',b:''};if(k[0]==='trday'&&!S.trday)S.trday={a:'',b:''};if(k[0]==='names'&&!S.names)S.names={a:'Plat',b:'Lily'};if(k.length===1)S[k[0]]=v;else S[k[0]][k[1]]=v};
 const upd=(list,id,k,v)=>{const o=S[list].find(x=>String(x.id)===String(id));if(o)o[k]=v};
 document.addEventListener('change',ev=>{const t=ev.target;if(!S)return;
 if(t.dataset.f){UI.f[t.dataset.f]=t.value;return}
@@ -185,7 +189,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
 if(a==='login'){try{err='';await signInWithPopup(auth,new GoogleAuthProvider())}catch(x){err='Connexion impossible : '+x.code;render()}return}
 if(a==='logout')return signOut(auth);
 if(!S)return;const K=ctx(),{M,i}=K,F=UI.f,F0=()=>{};UI.msg='';
-if(a==='tab'){UI.tab=id;UI.open='';UI.confirm=''}
+if(a==='tab'){UI.tab=id;UI.open='';UI.confirm='';UI.fo='';UI.adding=false}
+else if(a==='fopen'){UI.fo=id}
+else if(a==='fclose'){UI.fo='';UI.adding=false}
 else if(a==='who'){UI.who=id;UI.open=''}
 else if(a==='hw')UI.hw=id;
 else if(a==='prev'){if(UI.m>0)UI.m--;UI.open=''}
@@ -201,19 +207,19 @@ else if(a==='manage'){UI.tab='charges';UI.open='b'+id;UI.who=S.charges.find(c=>S
 else if(a==='delinc'){S.incomes=S.incomes.filter(x=>x.id!==id);Object.keys(S.ov).filter(k=>k.endsWith('|i'+id)).forEach(k=>delete S.ov[k]);UI.confirm='';msg('Supprimé.');return commit()}
 else if(a==='delch'){const cid=+id;S.charges=S.charges.filter(x=>x.id!==cid);Object.keys(S.ov).filter(k=>k.endsWith('|c'+cid)).forEach(k=>delete S.ov[k]);UI.confirm='';msg('Supprimé.');return commit()}
 else if(a==='delpr'){S.projects=S.projects.filter(x=>String(x.id)!==id);UI.confirm='';msg('Projet supprimé.');return commit()}
-else if(a==='addinc'){if(n(F.iAmt)<=0)return msg('Saisissez un montant.'),render();const nid='x'+Date.now(),only=F.iRep==='once'?M[i]:'';S.incomes.push({id:nid,who:F.iWho,name:(F.iName||'').trim()||'Autre revenu',amt:only?F.iAmt:'0',only});if(!only)S.ov[M[i]+'|i'+nid]={p:F.iAmt};F.iName='';F.iAmt='';msg('Revenu ajouté.');return commit()}
-else if(a==='addch'){if(n(F.cAmt)<=0)return msg('Saisissez un montant.'),render();S.charges.push({id:Date.now(),who:F.cWho,name:(F.cName||'').trim()||'Dépense',amt:F.cAmt,acct:F.cAcct,cat:'c',day:'',start:M[i],end:'',only:F.cRep==='once'?M[i]:''});UI.who=F.cWho;F.cName='';F.cAmt='';msg('Dépense ajoutée.');return commit()}
+else if(a==='addinc'){if(n(F.iAmt)<=0)return msg('Saisissez un montant.'),render();const nid='x'+Date.now(),only=F.iRep==='once'?M[i]:'';S.incomes.push({id:nid,who:F.iWho,name:(F.iName||'').trim()||'Autre revenu',amt:only?F.iAmt:'0',only,day:F.iDay||''});if(!only)S.ov[M[i]+'|i'+nid]={p:F.iAmt};F.iName='';F.iAmt='';F.iDay='';UI.fo='';msg('Revenu ajouté.');return commit()}
+else if(a==='addch'){if(n(F.cAmt)<=0)return msg('Saisissez un montant.'),render();S.charges.push({id:Date.now(),who:F.cWho,name:(F.cName||'').trim()||'Dépense',amt:F.cAmt,acct:F.cAcct,cat:'c',day:'',start:M[i],end:'',only:F.cRep==='once'?M[i]:''});UI.who=F.cWho;F.cName='';F.cAmt='';UI.fo='';msg('Dépense ajoutée.');return commit()}
 else if(a==='toggleadd'){UI.adding=!UI.adding;F.nWho=UI.who;F.nAcct=UI.who}
 else if(a==='addfix'){if(!(F.nName||'').trim()||n(F.nAmt)<=0)return msg('Saisissez un nom et un montant.'),render();const st=F.nStart||M[i];if(F.nEnd&&F.nEnd<st)return msg('La dernière échéance précède le début.'),render();S.charges.push({id:Date.now(),who:F.nWho,name:F.nName.trim(),amt:F.nAmt,acct:F.nAcct,cat:F.nCat,day:F.nDay||'',start:st,end:F.nEnd||'',only:''});UI.who=F.nWho;UI.adding=false;msg(F.nName.trim()+' ajoutée à partir de '+label(st)+'.');F.nName='';F.nAmt='';F.nDay='';F.nStart='';F.nEnd='';return commit()}
 else if(a==='from'){const c=S.charges.find(x=>String(x.id)===id),v=F['d'+id];if(!has(v)||n(v)<0)return msg('Saisissez le nouveau montant.'),render();if(c.end&&c.end<M[i])return msg('Cette charge est terminée avant '+label(M[i])+'.'),render();
 if(c.start>=M[i]){c.amt=v;msg('Montant modifié.')}else{const nid=Date.now();Object.keys(S.ov).forEach(k=>{if(k.endsWith('|c'+c.id)&&k.slice(0,7)>=M[i]){S.ov[k.replace('|c'+c.id,'|c'+nid)]=S.ov[k];delete S.ov[k]}});const old=c.end;c.end=M[i-1];S.charges.push({...c,id:nid,amt:v,start:M[i],end:old});UI.open='b'+nid;msg('Nouveau montant appliqué à partir de '+label(M[i])+'. Les mois précédents ne changent pas.')}delete F['d'+id];return commit()}
 else if(a==='stop'){const c=S.charges.find(x=>String(x.id)===id);if(c.start>=M[i]){S.charges=S.charges.filter(x=>x!==c);msg('Charge supprimée.')}else{c.end=M[i-1];msg(c.name+' arrêtée à partir de '+label(M[i])+'.')}return commit()}
-else if(a==='addpr'){if(!(F.pName||'').trim()||n(F.pAmt)<=0)return msg('Saisissez un nom et un montant.'),render();S.projects.push({id:Date.now(),name:F.pName.trim(),target:F.pAmt,saved:'',due:F.pDue<M[i]?M[i]:F.pDue,from:M[i]});F.pName='';F.pAmt='';return commit()}
+else if(a==='addpr'){if(!(F.pName||'').trim()||n(F.pAmt)<=0)return msg('Saisissez un nom et un montant.'),render();S.projects.push({id:Date.now(),name:F.pName.trim(),target:F.pAmt,saved:'',due:F.pDue<M[i]?M[i]:F.pDue,from:M[i]});F.pName='';F.pAmt='';UI.fo='';return commit()}
 else if(a==='renew'){const g=S.projects.find(x=>String(x.id)===id),due=mid(idx(g.due)+12),name=g.name.replace(/\s*20\d\d$/,'')+' '+due.slice(0,4);if(S.projects.some(x=>x.name===name))msg(name+' existe déjà.');else{S.projects.push({id:Date.now(),name,target:g.target,saved:'',due,from:mid(idx(g.due)+1)});msg(name+' créé : vérifiez le montant.')}return commit()}
 else if(a==='export'){const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='nos-finances-'+new Date().toISOString().slice(0,10)+'.json';l.click();URL.revokeObjectURL(u);return}
 render()});
 onAuthStateChanged(auth,u=>{user=u;S=null;if(u){const me=(u.email||'').toLowerCase()==='laetitia.lemessom@gmail.com'?'b':'a';UI.who=me;UI.hw=me;UI.f.cWho=me;UI.f.cAcct=me;UI.f.iWho=me;UI.f.nWho=me;UI.f.nAcct=me}if(!u){render();return}render();
-onSnapshot(REF,snap=>{if(timer&&dirty)return;if(!snap.exists()){S=initial();save()}else if(!snap.metadata.hasPendingWrites){try{S=JSON.parse(snap.data().json);S.names=S.names||{a:'Plat',b:'Lily'}}catch(x){err='Données illisibles'}}render()},x=>{err='Accès refusé ou règles manquantes : '+x.code;render()})});
+onSnapshot(REF,snap=>{if(timer&&dirty)return;if(!snap.exists()){S=initial();save()}else if(!snap.metadata.hasPendingWrites){try{S=JSON.parse(snap.data().json);S.names=S.names||{a:'Plat',b:'Lily'};const DD={sal:'5',frais:'6',part:'9'};(S.incomes||[]).forEach(x=>{if(x.day===undefined)x.day=DD[x.id]||''})}catch(x){err='Données illisibles'}}render()},x=>{err='Accès refusé ou règles manquantes : '+x.code;render()})});
 if('serviceWorker' in navigator&&false)navigator.serviceWorker.register('sw.js');
 </script>
 </body>

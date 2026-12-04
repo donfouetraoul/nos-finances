@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Notre famille</title>
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#1D4ED8"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light dark"><link rel="manifest" href="manifest-famille.webmanifest"><link rel="apple-touch-icon" href="apple-touch-famille.png"><meta name="apple-mobile-web-app-title" content="Famille"><meta name="mobile-web-app-capable" content="yes"><script>window.__inst={p:null};addEventListener("beforeinstallprompt",function(e){e.preventDefault();__inst.p=e;try{window.__rerender&&window.__rerender()}catch(x){}});addEventListener("appinstalled",function(){__inst.p=null});if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script><meta name="theme-color" content="#1D4ED8"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#F3F5F8;color:#172033;font-family:system-ui,-apple-system,sans-serif}
 #app{max-width:520px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
@@ -39,7 +39,7 @@ h2{margin:6px 0 0;font-size:17px}h3{margin:0;font-size:15px}
 </style></head><body><div id="app"><div class="login"><p class="s">Chargement…</p></div></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,doc,onSnapshot,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyC2X9NsSjkkbIA84GUYLHq-nGSEYaSsa7I",authDomain:"nos-finances-319fb.firebaseapp.com",projectId:"nos-finances-319fb",storageBucket:"nos-finances-319fb.firebasestorage.app",messagingSenderId:"895556609765",appId:"1:895556609765:web:87d90bfbae400c9610960c"});
 const auth=getAuth(app),db=getFirestore(app);
@@ -394,14 +394,18 @@ h+='<div class="card"><h3>Total : '+fe(tot)+'</h3><p class="s">'+list.length+' p
 h+='<div class="card"><h3>Historique</h3>'+(list.length?list.map(x=>'<div class="sub"><div class="row"><span>'+fl(x.d)+' · <strong>'+fe(x.a)+'</strong></span>'+btn('Supprimer','delSpend',{id:x.id})+'</div><p class="s">'+esc(x.by?nm(x.by):'Non précisé')+(x.note?' · '+esc(x.note):'')+'</p></div>').join(''):'<p class="s">Aucune dépense sur cette période.</p>')+'</div>';
 h+='<div class="card"><h3>Depuis le début</h3>'+who.map(id=>'<p class="t">'+esc(nm(id))+' : '+fe(hist[id]||0)+'</p>').join('')+'<p class="t"><strong>Total : '+fe(S.spend.reduce((s,x)=>s+x.a,0))+'</strong></p></div>'+spendForm(true);return h}
 
-function loginView(){return '<div class="login"><h1>Notre famille</h1><p class="s">Agenda, courses et repas partagés.</p><button class="btn" data-a="signin">Se connecter avec Google</button></div>'}
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const installCard=()=>{if(isStandalone())return '';const ios=/iPhone|iPad|iPod/.test((typeof navigator!=='undefined'&&navigator.userAgent)||'');return '<div class="card"><h3>📲 Installer l\'application</h3>'+(globalThis.__inst&&globalThis.__inst.p?'<p class="s">Ajoutez-la à votre écran d\'accueil : elle s\'ouvre en plein écran, comme une vraie application.</p><button class="btn" data-a="install">Installer</button>':ios?'<p class="s">Sur iPhone : ouvrez cette page dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l\'écran d\'accueil ».</p>':'<p class="s">Sur Android : ouvrez le menu ⋮ de Chrome, puis « Installer l\'application » (ou « Ajouter à l\'écran d\'accueil »).</p>')+'</div>'};
+const doInstall=()=>{const p=globalThis.__inst&&globalThis.__inst.p;if(p){p.prompt();p.userChoice.finally(()=>{globalThis.__inst.p=null;render()})}};
+if(typeof window!=='undefined')window.__rerender=()=>render();
+function loginView(){return '<div class="login"><h1>Notre famille</h1><p class="s">Agenda, courses et repas partagés.</p><button class="btn" data-a="signin">Se connecter avec Google</button>'+installCard()+'</div>'}
 function deniedView(){return '<div class="login"><h1>Accès non autorisé</h1><p class="s">Le compte '+esc(U.email)+' n\'a pas accès. Demandez à Plat ou Lily d\'ajouter votre adresse Gmail dans l\'onglet Famille.</p><button class="alt" data-a="signout">Changer de compte</button></div>'}
 function render(){const el=document.getElementById('app');if(!el)return;
 if(!U){el.innerHTML=loginView();return}if(denied){el.innerHTML=deniedView();return}
 const main=document.getElementById('main'),sc=main?main.scrollTop:0;
 const me=S.people.find(p=>lc(p.email)===meEmail());
 const ip=isParent(),ck=canKids();if(S.tab==='kids'&&!ck)S.tab='home';if(S.tab==='devoirs'&&!perm('devoirs'))S.tab='home';const tabs=[['home','Accueil'],['agenda','Agenda'],['acts','Activités'],['tasks','Tâches'],['focus','Focus']].concat(perm('devoirs')?[['devoirs','Devoirs']]:[]).concat([['courses','Courses'],['repas','Repas']]).concat(ck?[['kids','Enfants']]:[]).concat([['famille','Famille']]);
-const body={home,agenda,acts,tasks:tasksTab,focus:focusTab,devoirs:devoirsTab,courses,repas,kids:kidsTab,famille}[S.tab]();if(el.style&&el.style.setProperty)el.style.setProperty('--ac',ACC[S.tab]||'#1D4ED8');
+const body={home,agenda,acts,tasks:tasksTab,focus:focusTab,devoirs:devoirsTab,courses,repas,kids:kidsTab,famille}[S.tab]()+(S.tab==='famille'?installCard():'');if(el.style&&el.style.setProperty)el.style.setProperty('--ac',ACC[S.tab]||'#1D4ED8');
 el.innerHTML='<header><div class="row"><h1>Notre famille</h1>'+(ip?'<a class="alt sm lnk" href="index.html">💶 Finances</a>':'')+'</div><div class="row"><span class="s">'+esc(me?me.avatar+' '+me.prenom:U.email)+'</span><button class="alt sm" data-a="signout">Déconnexion</button></div></header><main id="main">'+(S.msg?'<p class="s msg" role="status">'+esc(S.msg)+'</p>':'')+occForm()+body+'</main><nav>'+tabs.map(t=>'<button class="chip'+(S.tab===t[0]?' on':'')+'" aria-pressed="'+(S.tab===t[0])+'" data-a="tab" data-v="'+t[0]+'"><span>'+ICON[t[0]]+'</span><span>'+t[1]+'</span></button>').join('')+'</nav>';
 const m2=document.getElementById('main');if(m2){if(S.scroll){const f=document.getElementById('form');if(f&&f.scrollIntoView)f.scrollIntoView();S.scroll=0}else m2.scrollTop=sc}}
 // ---------- actions
@@ -413,7 +417,7 @@ const LK=(k,fn)=>k==='a'?mut('acts',fn,'agenda'):k==='f'?mut('ft',fn,'focus'):mu
 const NEED={saveEv:'agenda',editEv:'agenda',delEv:'agenda',saveAct:'agenda',editAct:'agenda',delAct:'agenda',addItem:'courses',itDel:'courses',saveSpend:'courses',delSpend:'courses',mAddMiss:'repas',addMeal:'repas',saveTpl:'repas',applyTpl:'repas',delTpl:'repas',addRecipe:'repas',delRecipe:'repas',mDel:'repas',mMove:'repas',mDup:'repas',weekMiss:'repas',wUse:'taches',saveTask:'taches',editTask:'taches',delTask:'taches',saveHw:'devoirs',hwSt:'devoirs',delHw:'devoirs',saveHs:'devoirs',delHs:'devoirs'};
 function act(a,d,val){S.msg='';const nd=NEED[a]||(['editOcc','skipOcc','resetOcc'].includes(a)&&d.k==='a'?'agenda':'');if(nd&&!perm(nd)){S.msg='Vous n\'avez pas ce droit : demandez à Plat ou Lily.';render();return}
 switch(a){
-case 'signin':signInWithPopup(auth,new GoogleAuthProvider()).catch(()=>{S.msg='Connexion annulée.';render()});return;
+case 'signin':signInWithPopup(auth,new GoogleAuthProvider()).catch(er=>{const c=(er&&er.code)||'';if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'){S.msg='Connexion annulée.';render();return}signInWithRedirect(auth,new GoogleAuthProvider()).catch(()=>{S.msg='Connexion impossible. Essayez depuis Safari ou Chrome.';render()})});return;case 'install':doInstall();break;
 case 'signout':signOut(auth);return;
 case 'tab':S.tab=d.v;S.fo='';S.oc=null;break;case 'fopen':S.fo=d.v;S.scroll=1;break;case 'view':S.view=d.v;break;case 'cview':S.cView=d.v;break;case 'rview':S.rView=d.v;break;
 case 'today':S.cur=todayISO();break;

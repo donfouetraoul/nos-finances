@@ -26,9 +26,9 @@ input,select{height:44px;border:1px solid #8A94A6;border-radius:10px;padding:0 1
 .chip.on{background:var(--ac,#1D4ED8);color:#fff;border-color:var(--ac,#1D4ED8)}a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.neg{color:#B42318}.pos{color:#166534}
 .bar{height:8px;border-radius:4px}
 
-.bar{height:8px;background:#E5E9EF;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac,#1D4ED8)}
+.gb{height:8px;background:#E5E9EF;border-radius:6px;overflow:hidden}.gb i{display:block;height:100%;background:var(--ac,#1D4ED8)}
 .card{border-radius:16px;box-shadow:0 1px 3px rgba(23,32,51,.07)}
-@media (prefers-color-scheme:dark){body{background:#0F1420;color:#E6EAF2}nav,.card,.alt,input,select,.chip{background:#1A2132;color:#E6EAF2;border-color:#323C52}input,select{border-color:#4A5670}.s,.f{color:#A9B3C7}.line{color:#E6EAF2}.bar{background:#323C52}.neg{color:#FF8A80}.pos{color:#86E0A0}.card{box-shadow:none}.chip.on{background:var(--ac,#1D4ED8);color:#fff}.del{background:#1A2132;color:#FF8A80;border-color:#FF8A80}
+@media (prefers-color-scheme:dark){body{background:#0F1420;color:#E6EAF2}nav,.card,.alt,input,select,.chip{background:#1A2132;color:#E6EAF2;border-color:#323C52}input,select{border-color:#4A5670}.s,.f{color:#A9B3C7}.line{color:#E6EAF2}.gb{background:#323C52}.neg{color:#FF8A80}.pos{color:#86E0A0}.card{box-shadow:none}.chip.on{background:var(--ac,#1D4ED8);color:#fff}.del{background:#1A2132;color:#FF8A80;border-color:#FF8A80}
 .card[style*="background"]{color:#172033}.card[style*="background"] *{color:#172033}.card[style*="background"] input,.card[style*="background"] select{background:#fff}.card[style*="background"] .btn{color:#fff}.card[style*="background"] .neg{color:#B42318}.card[style*="background"] .pos{color:#166534}}
 </style>
 </head>
@@ -92,6 +92,39 @@ const save=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(async()=>{try{sa
 const commit=()=>{save();render()};
 const msg=t=>{UI.msg=t};
 const syncNames=()=>{NM.a=((S&&S.names&&S.names.a)||'').trim()||'Plat';NM.b=((S&&S.names&&S.names.b)||'').trim()||'Lily'};
+const SIMT=[['credit','Nouveau crédit ou charge mensuelle'],['oneoff','Dépense exceptionnelle'],['stop','Arrêter une charge existante'],['raise','Changer un revenu'],['newinc','Nouveau revenu mensuel']];
+function applySim(S0,items){const S2=JSON.parse(JSON.stringify(S0));S2.ov=S2.ov||{};let nid=900000;
+items.forEach(x=>{const am=String(n(x.amt));
+if(x.t==='credit')S2.charges.push({id:nid++,who:x.who,name:x.name||'Nouvelle charge',amt:am,acct:x.acct||x.who,cat:'c',day:'',start:x.from,end:x.to||'',only:''});
+else if(x.t==='oneoff')S2.charges.push({id:nid++,who:x.who,name:x.name||'Dépense',amt:am,acct:x.acct||x.who,cat:'c',day:'',start:x.from,end:'',only:x.from});
+else if(x.t==='stop'){const c=S2.charges.find(q=>String(q.id)===String(x.cid));if(c){const pv=mid(idx(x.from)-1);c.end=(c.end&&c.end<pv)?c.end:pv}}
+else if(x.t==='raise'){const key=x.from+'|i'+x.iid;S2.ov[key]={...(S2.ov[key]||{}),p:am}}
+else if(x.t==='newinc'){const a0=idx(x.from),a1=x.to?idx(x.to):a0+59;for(let k=a0;k<=a1&&k<a0+120;k++)S2.incomes.push({id:'sim'+(nid++),who:x.who,name:x.name||'Nouveau revenu',amt:am,only:mid(k),day:''})}});
+return S2}
+function simText(x){const w=NM[x.who]||'',m=x.from?label(x.from):'';
+if(x.t==='credit')return (x.name||'Nouvelle charge')+' · '+f(n(x.amt))+'/mois · '+w+' · dès '+m+(x.to?' jusqu\'à '+label(x.to):'');
+if(x.t==='oneoff')return (x.name||'Dépense')+' · '+f(n(x.amt))+' en '+m;
+if(x.t==='stop'){const c=S.charges.find(q=>String(q.id)===String(x.cid));return 'Arrêt de '+(c?c.name:'?')+' dès '+m}
+if(x.t==='raise'){const q=S.incomes.find(z=>String(z.id)===String(x.iid));return (q?q.name+' · '+NM[q.who]:'Revenu')+' passe à '+f(n(x.amt))+' dès '+m}
+return (x.name||'Nouveau revenu')+' · +'+f(n(x.amt))+'/mois · '+w+' · dès '+m+(x.to?' jusqu\'à '+label(x.to):'')}
+function simView(M,C,F){const sims=UI.sims||[],T=UI.sType||'credit',ym=M[Math.max(0,Math.min(UI.m,M.length-1))];
+const nowId=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0'),k0=Math.max(0,Math.min(idx(nowId),M.length-1)),k1=Math.min(M.length-1,k0+11);
+let h=`<h2>Simulateur « et si ? »</h2><p class="s">Testez un projet sans rien modifier dans votre budget : les scénarios ne sont pas enregistrés.</p>`;
+h+=sims.length?`<div class="card">${sims.map(x=>`<div class="row"><span style="font-size:14px">${e(simText(x))}</span><button class="del" style="min-height:36px;padding:0 10px" data-act="delsim" data-id="${x.id}">Retirer</button></div>`).join('')}<button class="alt" data-act="clearsim">Tout effacer</button></div>`:'';
+const chs=S.charges.filter(c=>!c.only&&(!c.end||c.end>=ym)).map(c=>[c.id,c.name+' · '+NM[c.who]]),ics=S.incomes.filter(x=>!x.only).map(x=>[x.id,x.name+' · '+NM[x.who]]);
+const flds=T==='credit'?inp('Nom','data-f="sName"',F.sName||'','text')+inp('Montant par mois (€)','data-f="sAmt"',F.sAmt||'')+sel('Responsable','data-f="sWho"',F.sWho||'a',[['a',NM.a],['b',NM.b]])+sel('Payée depuis','data-f="sAcct"',F.sAcct||'j',accts())+inp('À partir de','data-f="sFrom"',F.sFrom||ym,'month')+inp('Jusqu\'à (facultatif, ex. fin du crédit)','data-f="sTo"',F.sTo||'','month')
+:T==='oneoff'?inp('Nom','data-f="sName"',F.sName||'','text')+inp('Montant (€)','data-f="sAmt"',F.sAmt||'')+sel('Responsable','data-f="sWho"',F.sWho||'a',[['a',NM.a],['b',NM.b]])+sel('Payée depuis','data-f="sAcct"',F.sAcct||'j',accts())+inp('Mois','data-f="sFrom"',F.sFrom||ym,'month')
+:T==='stop'?sel('Charge à arrêter','data-f="sCid"',F.sCid||(chs[0]||[''])[0],chs)+inp('Dernier mois payé : le mois précédent celui-ci','data-f="sFrom"',F.sFrom||ym,'month')
+:T==='raise'?sel('Revenu','data-f="sIid"',F.sIid||(ics[0]||[''])[0],ics)+inp('Nouveau montant mensuel (€)','data-f="sAmt"',F.sAmt||'')+inp('À partir de','data-f="sFrom"',F.sFrom||ym,'month')
+:inp('Nom','data-f="sName"',F.sName||'','text')+inp('Montant par mois (€)','data-f="sAmt"',F.sAmt||'')+sel('Pour','data-f="sWho"',F.sWho||'a',[['a',NM.a],['b',NM.b]])+inp('À partir de','data-f="sFrom"',F.sFrom||ym,'month')+inp('Jusqu\'à (facultatif)','data-f="sTo"',F.sTo||'','month');
+h+=fo('sim','Ajouter un scénario',`<div class="card">${sel('Que voulez-vous tester ?','data-ui="sType"',T,SIMT)}${flds}<button class="btn" data-act="addsim">Ajouter au scénario</button><button class="alt" data-act="fclose">Annuler</button></div>`);
+if(!sims.length)return h+'<p class="s">Exemples : un crédit auto de 350 € pendant 5 ans, une hausse de salaire, l\'arrêt d\'un abonnement.</p>';
+const C2=calc(applySim(S,sims),M),rows=[];let imp=0,lb=1e12,lbm='',ls=1e12,lsm='',db=0,ds=0;
+for(let k=k0;k<=k1;k++){const b=C.chain[k],q=C2.chain[k],mb=b.R.margin,ms=q.R.margin,eb=Math.min(b.end.a,b.end.b,b.end.j),es=Math.min(q.end.a,q.end.b,q.end.j);imp+=ms-mb;if(eb<lb){lb=eb;lbm=M[k]}if(es<ls){ls=es;lsm=M[k]}if(eb<-0.004)db++;if(es<-0.004)ds++;rows.push({m:M[k],mb,ms,es})}
+const avg=imp/rows.length;
+h+=`<div class="card" style="border-left:6px solid ${imp<0?'#B42318':'#15803D'}"><strong>Sur ${rows.length} mois : ${imp<0?'coût':'gain'} de ${f(Math.abs(imp))}</strong><p class="s">Soit ${f(Math.abs(avg))} par mois en moyenne.</p><div class="row"><span>Solde le plus bas (sans scénario)</span><span>${money(lb)}</span></div><p class="s">${label(lbm)}</p><div class="row"><span>Solde le plus bas (avec scénario)</span><span>${money(ls)}</span></div><p class="s">${label(lsm)}</p><p class="${ds>db?'w':'s'}" ${ds>db?'style="color:#B42318;font-weight:600"':''}>Mois avec un compte à découvert : ${db} → ${ds}</p></div>`;
+h+=`<div class="card"><div class="row s"><span>Mois</span><span>Marge actuelle → avec scénario</span></div>${rows.map(r=>`<div class="row" style="font-size:13px;border-top:1px solid #E5E9EF;padding-top:6px"><span>${label(r.m)}${r.es<-0.004?' ⚠':''}</span><span style="white-space:nowrap">${f(r.mb)} → <strong class="${r.ms<-0.004?'neg':'pos'}">${f(r.ms)}</strong></span></div>`).join('')}<p class="s">⚠ : au moins un compte est à découvert en fin de mois avec le scénario.</p></div>`;
+return h}
 function ctx(){syncNames();const M=monthList(S,UI.m);const C=calc(S,M);return {M,C,i:UI.m,cur:C.chain[UI.m],R:C.chain[UI.m].R}}
 const money=v=>`<span class="${v<-0.004?'neg':'pos'}">${f(v)}</span>`;
 const chip=(on,act,id,t)=>`<button class="chip ${on?'on':''}" aria-pressed="${on}" data-act="${act}" data-id="${id}">${t}</button>`;
@@ -136,7 +169,7 @@ const tdy=new Date(),nowId=tdy.getFullYear()+'-'+String(tdy.getMonth()+1).padSta
 if(M[i]===nowId)R.ch.filter(x=>x.v>=400&&has(x.c.day)).forEach(x=>{const dl=dayOf(x.c.day,1)-tdy.getDate();if(dl>=0&&dl<=7)bn.push((dl===0?'Aujourd\'hui':'Dans '+dl+' j')+' : '+x.c.name+' '+f(x.v))});
 if(after<-0.004)bn.push('Après les cagnottes, il manque '+f(-after));
 const banner=bn.length?`<div class="card" style="border-left:6px solid #B42318;background:#FDECEA"><strong>⚠ À surveiller</strong>${bn.map(t=>`<p>• ${e(t)}</p>`).join('')}</div>`:`<div class="card" style="border-left:6px solid #15803D;background:#E6F4EA"><strong>✓ Rien d'urgent ce mois-ci</strong></div>`;
-const grpChart=(()=>{const t={};R.ch.forEach(x=>{if(x.v>0){const g=grpOf(x.c);t[g]=(t[g]||0)+x.v}});const en=Object.entries(t).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...en.map(x=>x[1]));return `<h2>Dépenses par catégorie · ${label(M[i])}</h2><div class="card">${en.map(([g,v])=>`<div><div class="row"><span>${e(g)}</span><strong>${f(v)}</strong></div><div class="bar"><i style="width:${Math.round(100*v/mx)}%"></i></div></div>`).join('')||'<p class="s">Aucune dépense.</p>'}</div>`})();
+const grpChart=(()=>{const t={};R.ch.forEach(x=>{if(x.v>0){const g=grpOf(x.c);t[g]=(t[g]||0)+x.v}});const en=Object.entries(t).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...en.map(x=>x[1]));return `<h2>Dépenses par catégorie · ${label(M[i])}</h2><div class="card">${en.map(([g,v])=>`<div><div class="row"><span>${e(g)}</span><strong>${f(v)}</strong></div><div class="gb"><i style="width:${Math.round(100*v/mx)}%"></i></div></div>`).join('')||'<p class="s">Aucune dépense.</p>'}</div>`})();
 const foodC=has(S.foodId)?S.charges.find(c=>String(c.id)===String(S.foodId)):(S.foodId===undefined?S.charges.find(c=>!c.only&&grpOf(c)==='Alimentation'):null);
 const spM=FS.spend.filter(x=>(x.d||'').slice(0,7)===M[i]).reduce((t,x)=>t+(+x.a||0),0),bud=foodC?R.ch.filter(x=>x.c.id===foodC.id).reduce((t,x)=>t+x.v,0):0;
 const foodCard=`<h2>Courses · Notre famille</h2><div class="card"><div class="row"><span>Passages en caisse enregistrés (${label(M[i])})</span><strong>${f(spM)}</strong></div>${foodC?`<div class="row"><span>Budget « ${e(foodC.name)} »</span><span>${f(bud)}</span></div><div class="row"><strong>Reste</strong><strong>${money(bud-spM)}</strong></div>`:'<p class="s">Choisissez la ligne du budget qui correspond à l\'alimentation pour comparer.</p>'}${sel('Ligne budgétaire « alimentation »','data-set="foodId"',foodC?foodC.id:'',[['','Aucune'],...S.charges.filter(c=>!c.only).map(c=>[c.id,c.name+' · '+NM[c.who]])])}</div>`;
@@ -180,9 +213,10 @@ ${UI.adding?`<div class="card">${inp('Nom','data-f="nName"',F.nName||'','text')}
 <div class="chips">${chip(UI.who==='a','who','a',e(NM.a))}${chip(UI.who==='b','who','b',e(NM.b))}</div>${legend}${rows}<h2>Fins de crédits et paiements</h2><div class="card">${ends||'<p class="s">Renseignez une dernière échéance pour voir la somme libérée.</p>'}</div>`}
 if(UI.tab==='projects'){
 const F=UI.f;
+const simH=simView(M,C,F);
 body=`<h2>Projets et cagnottes</h2><div class="card"><p class="s">À mettre de côté en ${label(M[i])}</p><strong style="font-size:28px">${f(cag)}</strong><p class="s">Réparti à parts égales du début de la cagnotte à l'échéance.</p></div>
 ${S.projects.map(g=>{const pct=n(g.target)>0?Math.min(100,Math.round(n(g.saved)/n(g.target)*100)):0;return `<div class="card"><div class="row"><strong>${e(g.name)}</strong><span>${f(C.contrib(g,i))} ce mois</span></div><div style="height:10px;background:#E5E9EF;border-radius:5px"><div style="height:10px;border-radius:5px;background:#1D4ED8;width:${pct}%"></div></div><p class="s">Financé : ${pct} %</p>${inp('Nom du projet',`data-pr="${g.id}|name"`,g.name,'text')}${inp('Montant (€)',`data-pr="${g.id}|target"`,g.target)}${inp('Déjà mis de côté (€)',`data-pr="${g.id}|saved"`,g.saved,'numneg')}${inp('Début de la cagnotte',`data-pr="${g.id}|from"`,g.from||'2026-12','month')}${inp('Dernier mois pour financer',`data-pr="${g.id}|due"`,g.due,'month')}<button class="alt" data-act="renew" data-id="${g.id}">Recréer pour l'année suivante</button>${delBtn('p'+g.id,'Supprimer ce projet','delpr',g.id)}</div>`}).join('')}
-${fo('proj','Ajouter un projet',`<div class="card"><strong>Nouveau projet</strong>${inp('Nom','data-f="pName"',F.pName||'','text')}${inp('Montant (€)','data-f="pAmt"',F.pAmt||'')}${inp('Dernier mois pour financer','data-f="pDue"',F.pDue||'','month')}<button class="btn" data-act="addpr">Créer le projet</button><button class="alt" data-act="fclose">Annuler</button></div>`)}`}
+${fo('proj','Ajouter un projet',`<div class="card"><strong>Nouveau projet</strong>${inp('Nom','data-f="pName"',F.pName||'','text')}${inp('Montant (€)','data-f="pAmt"',F.pAmt||'')}${inp('Dernier mois pour financer','data-f="pDue"',F.pDue||'','month')}<button class="btn" data-act="addpr">Créer le projet</button><button class="alt" data-act="fclose">Annuler</button></div>`)}${simH}`}
 if(UI.tab==='hist'){
 const all=X.map(x=>({id:'x'+x[0],y:'2026',title:x[0]+' 2026 · Excel',inc:x[1],spend:x[2],margin:x[1]-x[2],pa:x[3],pb:x[4],lines:[]}));
 M.forEach((id,k)=>{const a=C.month(k,false);all.push({id,y:id.slice(0,4),title:label(id)+' · prévu',inc:a.income,spend:a.spend,margin:a.margin,pa:a.pa,pb:a.pb,lines:a.lines})});
@@ -231,6 +265,12 @@ else if(a==='delch'){const cid=+id;S.charges=S.charges.filter(x=>x.id!==cid);Obj
 else if(a==='delpr'){S.projects=S.projects.filter(x=>String(x.id)!==id);UI.confirm='';msg('Projet supprimé.');return commit()}
 else if(a==='addinc'){if(n(F.iAmt)<=0)return msg('Saisissez un montant.'),render();const nid='x'+Date.now(),only=F.iRep==='once'?M[i]:'';S.incomes.push({id:nid,who:F.iWho,name:(F.iName||'').trim()||'Autre revenu',amt:only?F.iAmt:'0',only,day:F.iDay||''});if(!only)S.ov[M[i]+'|i'+nid]={p:F.iAmt};F.iName='';F.iAmt='';F.iDay='';UI.fo='';msg('Revenu ajouté.');return commit()}
 else if(a==='addch'){if(n(F.cAmt)<=0)return msg('Saisissez un montant.'),render();const dt=/^\d{4}-\d{2}-\d{2}$/.test(F.cDate||'')?F.cDate:'',mo=dt?dt.slice(0,7):M[i];S.charges.push({id:Date.now(),who:F.cWho,name:(F.cName||'').trim()||'Dépense',amt:F.cAmt,acct:F.cAcct,cat:'c',day:dt?String(+dt.slice(8)):'',start:mo,end:'',only:F.cRep==='once'?mo:''});UI.who=F.cWho;F.cName='';F.cAmt='';F.cDate='';UI.fo='';msg(dt&&mo!==M[i]?'Dépense ajoutée au mois de '+label(mo)+'.':'Dépense ajoutée.');return commit()}
+else if(a==='addsim'){const t=UI.sType||'credit',ym=M[Math.max(0,Math.min(i,M.length-1))],x={id:Date.now(),t,name:(F.sName||'').trim(),amt:F.sAmt||'0',who:F.sWho||'a',acct:F.sAcct||'j',from:F.sFrom||ym,to:F.sTo||'',cid:F.sCid,iid:F.sIid};
+if(t==='stop'&&!x.cid){const c=S.charges.find(q=>!q.only);x.cid=c&&c.id}if(t==='raise'&&!x.iid){const q=S.incomes.find(z=>!z.only);x.iid=q&&q.id}
+if(t!=='stop'&&!(n(x.amt)>0||t==='raise'))return msg('Saisissez un montant.'),render();if(x.to&&x.to<x.from)return msg('La fin doit être après le début.'),render();
+UI.sims=[...(UI.sims||[]),x];UI.fo='';F.sName='';F.sAmt='';F.sTo='';msg('Scénario ajouté : voir le résultat plus bas.')}
+else if(a==='delsim'){UI.sims=(UI.sims||[]).filter(x=>String(x.id)!==id)}
+else if(a==='clearsim'){UI.sims=[]}
 else if(a==='toggleadd'){UI.adding=!UI.adding;F.nWho=UI.who;F.nAcct=UI.who}
 else if(a==='addfix'){if(!(F.nName||'').trim()||n(F.nAmt)<=0)return msg('Saisissez un nom et un montant.'),render();const st=F.nStart||M[i];if(F.nEnd&&F.nEnd<st)return msg('La dernière échéance précède le début.'),render();S.charges.push({id:Date.now(),who:F.nWho,name:F.nName.trim(),amt:F.nAmt,acct:F.nAcct,cat:F.nCat,day:F.nDay||'',start:st,end:F.nEnd||'',only:''});UI.who=F.nWho;UI.adding=false;msg(F.nName.trim()+' ajoutée à partir de '+label(st)+'.');F.nName='';F.nAmt='';F.nDay='';F.nStart='';F.nEnd='';return commit()}
 else if(a==='from'){const c=S.charges.find(x=>String(x.id)===id),v=F['d'+id];if(!has(v)||n(v)<0)return msg('Saisissez le nouveau montant.'),render();if(c.end&&c.end<M[i])return msg('Cette charge est terminée avant '+label(M[i])+'.'),render();

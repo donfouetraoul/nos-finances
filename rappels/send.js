@@ -14,7 +14,7 @@ const fb=`const initializeApp=()=>({});const getAuth=()=>({});class GoogleAuthPr
 globalThis.__noTimer=true;const el={innerHTML:'',style:{setProperty(){}}};
 globalThis.document={getElementById:()=>el,addEventListener(){},createElement:()=>({}),body:{}};globalThis.window=globalThis;
 (0,eval)(fb+src);
-const T=window.__t,S=T.S,MODS={membres:['people'],agenda:['events','acts','log','zone','hols','holOff'],courses:['items','hist','spend'],repas:['recipes','meals','tpls','stock'],taches:['tasks','tlog','ledger'],focus:['ft','fg','fr','fn','fl'],devoirs:['hw','hs']};
+const T=window.__t,S=T.S,MODS={membres:['people'],agenda:['events','acts','log','zone','hols','holOff'],courses:['items','hist','spend'],repas:['recipes','meals','tpls','stock'],taches:['tasks','tlog','ledger'],focus:['ft','fg','fr','fn','fl','fh'],devoirs:['hw','hs']};
 Object.keys(MODS).forEach(m=>{if(docs[m]&&docs[m].json){try{const d=JSON.parse(docs[m].json);MODS[m].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]})}catch(e){}}});
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const now=new Date(),nowM=now.getHours()*60+now.getMinutes(),days=[iso(now),iso(new Date(now.getTime()+864e5))];
@@ -24,6 +24,7 @@ days.forEach((d,k)=>{
  T.itemsOn(d).forEach(x=>{if(x.status||!x.notif)return;const trig=k*1440+mn(x.s)-x.notif;let to=(x.who||[]).map(emailOf).filter(Boolean);if(!to.length)to=PARENTS;
   todo.push({key:x.k+'|'+d+'|'+x.notif,trig,to,title:x.title,body:(x.who||[]).map(id=>{const p=S.people.find(q=>q.id===id);return p?p.prenom:''}).filter(Boolean).join(', ')+' · '+x.title+' à '+x.s+(x.place?' ('+x.place+')':'')})});
  S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.ftOn(d,p.id).forEach(t=>{if(!t.time||T.fSt(t,d).done)return;todo.push({key:'f'+t.id+'|'+d,trig:k*1440+mn(t.time)-30,to:[p.email.trim().toLowerCase()],title:'Focus',body:'🎯 '+t.title+' avant '+t.time})})});
+ S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.habOn(d,p.id).forEach(h=>h.slots.forEach((tm,i)=>{if(!tm||h.done.includes(i))return;todo.push({key:'h'+h.id+'|'+d+'|'+i,trig:k*1440+mn(tm),to:[p.email.trim().toLowerCase()],title:'Habitude',body:'🌱 '+h.name+' · '+tm})}))});
 });
 const log=new Set((docs.pushlog&&docs.pushlog.keys)||[]);let sent=0;
 for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.key))continue;
@@ -33,4 +34,3 @@ for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.k
 await db.collection('famille').doc('pushlog').set({keys:[...log].slice(-300)});
 console.log('Terminé,',sent,'notification(s) envoyée(s).');
 })().catch(e=>{console.error(e);process.exit(1)});
-

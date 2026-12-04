@@ -23,7 +23,7 @@ const todo=[];
 days.forEach((d,k)=>{
  T.itemsOn(d).forEach(x=>{if(x.status||!x.notif)return;const trig=k*1440+mn(x.s)-x.notif;let to=(x.who||[]).map(emailOf).filter(Boolean);if(!to.length)to=PARENTS;
   todo.push({key:x.k+'|'+d+'|'+x.notif,trig,to,title:x.title,body:(x.who||[]).map(id=>{const p=S.people.find(q=>q.id===id);return p?p.prenom:''}).filter(Boolean).join(', ')+' · '+x.title+' à '+x.s+(x.place?' ('+x.place+')':'')})});
- S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.ftOn(d,p.id).forEach(t=>{if(!t.time||T.fSt(t,d).done)return;todo.push({key:'f'+t.id+'|'+d,trig:k*1440+mn(t.time)-30,to:[p.email.trim().toLowerCase()],title:'Focus',body:'🎯 '+t.title+' avant '+t.time})})});
+ S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.ftOn(d,p.id).forEach(t=>{if(!t.time||T.fSt(t,d).done)return;if(t.prio!=='Essentielle'&&T.fEn(d,p.id)===1)return;todo.push({key:'f'+t.id+'|'+d,trig:k*1440+mn(t.time)-30,to:[p.email.trim().toLowerCase()],title:'Focus',body:'🎯 '+t.title+' avant '+t.time})})});
  S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.habOn(d,p.id).forEach(h=>h.slots.forEach((tm,i)=>{if(!tm||h.done.includes(i))return;todo.push({key:'h'+h.id+'|'+d+'|'+i,trig:k*1440+mn(tm),to:[p.email.trim().toLowerCase()],title:'Habitude',body:'🌱 '+h.name+' · '+tm})}))});
 });
 const log=new Set((docs.pushlog&&docs.pushlog.keys)||[]);let sent=0;

@@ -40,7 +40,7 @@ h2{margin:6px 0 0;font-size:17px}h3{margin:0;font-size:15px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,doc,onSnapshot,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,doc,onSnapshot,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyC2X9NsSjkkbIA84GUYLHq-nGSEYaSsa7I",authDomain:"nos-finances-319fb.firebaseapp.com",projectId:"nos-finances-319fb",storageBucket:"nos-finances-319fb.firebasestorage.app",messagingSenderId:"895556609765",appId:"1:895556609765:web:87d90bfbae400c9610960c"});
 const auth=getAuth(app),db=getFirestore(app);
 const PARENTS=['donfouetplatini@gmail.com','laetitia.lemessom@gmail.com'];
@@ -93,7 +93,7 @@ const fs=i=>DAYS[dow(i)].slice(0,3)+' '+(+i.slice(8));
 const fe=x=>String(Math.round(x*100)/100).replace('.',',')+' €';
 const lc=s=>String(s||'').trim().toLowerCase();
 const T0=todayISO();
-const S={tab:'home',view:'jour',cur:T0,rView:'semaine',rCur:T0,cView:'liste',msg:'',edit:null,scroll:0,fo:'',oc:null,hw:[],hs:[],dkid:'',ft:[],fg:[],fr:[],fn:[],fl:{},fwho:'',tm:null,
+const S={tab:'home',view:'jour',cur:T0,rView:'semaine',rCur:T0,cView:'liste',msg:'',edit:null,scroll:0,fo:'',oc:null,hw:[],hs:[],dkid:'',vapid:'',ft:[],fg:[],fr:[],fn:[],fl:{},fwho:'',tm:null,
 people:[{id:'plat',type:'adulte',prenom:'Plat',nom:'',email:'donfouetplatini@gmail.com',tel:'',naissance:'',classe:'',avatar:'👨',color:'Bleu'},{id:'lily',type:'adulte',prenom:'Lily',nom:'',email:'laetitia.lemessom@gmail.com',tel:'',naissance:'',classe:'',avatar:'👩',color:'Violet'},{id:'mamie',type:'adulte',prenom:'Mamie Marie Victoire',nom:'',email:'',tel:'',naissance:'',classe:'',avatar:'👵',color:'Orange'},{id:'eva',type:'enfant',prenom:'Eva',nom:'',email:'',tel:'',naissance:'',classe:'',avatar:'👧',color:'Vert'},{id:'irina',type:'enfant',prenom:'Irina',nom:'',email:'',tel:'',naissance:'',classe:'',avatar:'👧',color:'Rouge'},{id:'ethan',type:'enfant',prenom:'Ethan',nom:'',email:'',tel:'',naissance:'',classe:'',avatar:'👦',color:'Turquoise'}],
 events:[],log:{},acts:[
 {id:1,title:'Piscine',freq:'hebdo',day:2,start:T0,s:'17:00',e:'18:00',place:'',kids:['irina','ethan'],adults:['lily'],color:'Bleu',notif:60},
@@ -398,6 +398,21 @@ const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matc
 const installCard=()=>{if(isStandalone())return '';const ios=/iPhone|iPad|iPod/.test((typeof navigator!=='undefined'&&navigator.userAgent)||'');return '<div class="card"><h3>📲 Installer l\'application</h3>'+(globalThis.__inst&&globalThis.__inst.p?'<p class="s">Ajoutez-la à votre écran d\'accueil : elle s\'ouvre en plein écran, comme une vraie application.</p><button class="btn" data-a="install">Installer</button>':ios?'<p class="s">Sur iPhone : ouvrez cette page dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l\'écran d\'accueil ».</p>':'<p class="s">Sur Android : ouvrez le menu ⋮ de Chrome, puis « Installer l\'application » (ou « Ajouter à l\'écran d\'accueil »).</p>')+'</div>'};
 const doInstall=()=>{const p=globalThis.__inst&&globalThis.__inst.p;if(p){p.prompt();p.userChoice.finally(()=>{globalThis.__inst.p=null;render()})}};
 if(typeof window!=='undefined')window.__rerender=()=>render();
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h.toString(36)};
+const pushOK=()=>typeof Notification!=='undefined'&&typeof navigator!=='undefined'&&'serviceWorker' in navigator&&typeof window!=='undefined'&&'PushManager' in window;
+const pushId=()=>{try{return localStorage.getItem('fam_push')}catch(e){return null}};
+const pushCard=()=>{const on=!!pushId();let h='<div class="card"><h3>🔔 Rappels sur ce téléphone</h3>';
+if(isParent())h+=fld('Clé de notification (à créer une seule fois dans la console Firebase)','<input class="in" data-a="saveVapid" value="'+esc(S.vapid||'')+'" placeholder="Collez la clé ici">');
+if(!pushOK())h+='<p class="s">Ce navigateur ne permet pas les notifications. Sur iPhone, installez d\'abord l\'application sur l\'écran d\'accueil (iOS 16.4 ou plus récent).</p>';
+else if(!S.vapid)h+='<p class="s">Un parent doit d\'abord enregistrer la clé ci-dessus.</p>';
+else h+='<p class="s">'+(on?'Rappels activés sur cet appareil.':'Recevez les rappels d\'activités et de tâches Focus même quand l\'application est fermée.')+'</p>'+(on?'<div class="wrap">'+btn('Envoyer un test','pushTest',{})+btn('Désactiver','pushOff',{})+'</div>':btn('Activer les rappels','pushOn',{},'btn'));
+return h+'</div>'};
+async function pushOn(){try{if(!S.vapid||!pushOK()){render();return}const perm=await Notification.requestPermission();if(perm!=='granted'){S.msg='Notifications refusées : autorisez-les dans les réglages du téléphone.';render();return}
+const Mg=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');if(!(await Mg.isSupported())){S.msg='Notifications non prises en charge sur cet appareil.';render();return}
+const reg=await navigator.serviceWorker.ready,tok=await Mg.getToken(Mg.getMessaging(app),{vapidKey:S.vapid,serviceWorkerRegistration:reg}),id='tok_'+hash(tok);
+await setDoc(doc(db,'famille',id),{email:U.email,token:tok,at:serverTimestamp()});localStorage.setItem('fam_push',id);S.msg='Rappels activés sur cet appareil ✅'}catch(e){S.msg='Activation impossible : '+((e&&e.code)||(e&&e.message)||'erreur')}render()}
+async function pushOff(){try{const id=pushId();if(id)await deleteDoc(doc(db,'famille',id));localStorage.removeItem('fam_push');S.msg='Rappels désactivés.'}catch(e){S.msg='Désactivation impossible.'}render()}
+async function pushTest(){try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('Notre famille',{body:'Test réussi : les notifications fonctionnent.',icon:'icon-famille-192.png'});S.msg='Test envoyé : vous devez voir une notification.'}catch(e){S.msg='Test impossible.'}render()}
 function loginView(){return '<div class="login"><h1>Notre famille</h1><p class="s">Agenda, courses et repas partagés.</p><button class="btn" data-a="signin">Se connecter avec Google</button>'+installCard()+'</div>'}
 function deniedView(){return '<div class="login"><h1>Accès non autorisé</h1><p class="s">Le compte '+esc(U.email)+' n\'a pas accès. Demandez à Plat ou Lily d\'ajouter votre adresse Gmail dans l\'onglet Famille.</p><button class="alt" data-a="signout">Changer de compte</button></div>'}
 function render(){const el=document.getElementById('app');if(!el)return;
@@ -405,7 +420,7 @@ if(!U){el.innerHTML=loginView();return}if(denied){el.innerHTML=deniedView();retu
 const main=document.getElementById('main'),sc=main?main.scrollTop:0;
 const me=S.people.find(p=>lc(p.email)===meEmail());
 const ip=isParent(),ck=canKids();if(S.tab==='kids'&&!ck)S.tab='home';if(S.tab==='devoirs'&&!perm('devoirs'))S.tab='home';const tabs=[['home','Accueil'],['agenda','Agenda'],['acts','Activités'],['tasks','Tâches'],['focus','Focus']].concat(perm('devoirs')?[['devoirs','Devoirs']]:[]).concat([['courses','Courses'],['repas','Repas']]).concat(ck?[['kids','Enfants']]:[]).concat([['famille','Famille']]);
-const body={home,agenda,acts,tasks:tasksTab,focus:focusTab,devoirs:devoirsTab,courses,repas,kids:kidsTab,famille}[S.tab]()+(S.tab==='famille'?installCard():'');if(el.style&&el.style.setProperty)el.style.setProperty('--ac',ACC[S.tab]||'#1D4ED8');
+const body={home,agenda,acts,tasks:tasksTab,focus:focusTab,devoirs:devoirsTab,courses,repas,kids:kidsTab,famille}[S.tab]()+(S.tab==='famille'?pushCard()+installCard():'');if(el.style&&el.style.setProperty)el.style.setProperty('--ac',ACC[S.tab]||'#1D4ED8');
 el.innerHTML='<header><div class="row"><h1>Notre famille</h1>'+(ip?'<a class="alt sm lnk" href="index.html">💶 Finances</a>':'')+'</div><div class="row"><span class="s">'+esc(me?me.avatar+' '+me.prenom:U.email)+'</span><button class="alt sm" data-a="signout">Déconnexion</button></div></header><main id="main">'+(S.msg?'<p class="s msg" role="status">'+esc(S.msg)+'</p>':'')+occForm()+body+'</main><nav>'+tabs.map(t=>'<button class="chip'+(S.tab===t[0]?' on':'')+'" aria-pressed="'+(S.tab===t[0])+'" data-a="tab" data-v="'+t[0]+'"><span>'+ICON[t[0]]+'</span><span>'+t[1]+'</span></button>').join('')+'</nav>';
 const m2=document.getElementById('main');if(m2){if(S.scroll){const f=document.getElementById('form');if(f&&f.scrollIntoView)f.scrollIntoView();S.scroll=0}else m2.scrollTop=sc}}
 // ---------- actions
@@ -417,7 +432,7 @@ const LK=(k,fn)=>k==='a'?mut('acts',fn,'agenda'):k==='f'?mut('ft',fn,'focus'):mu
 const NEED={saveEv:'agenda',editEv:'agenda',delEv:'agenda',saveAct:'agenda',editAct:'agenda',delAct:'agenda',addItem:'courses',itDel:'courses',saveSpend:'courses',delSpend:'courses',mAddMiss:'repas',addMeal:'repas',saveTpl:'repas',applyTpl:'repas',delTpl:'repas',addRecipe:'repas',delRecipe:'repas',mDel:'repas',mMove:'repas',mDup:'repas',weekMiss:'repas',wUse:'taches',saveTask:'taches',editTask:'taches',delTask:'taches',saveHw:'devoirs',hwSt:'devoirs',delHw:'devoirs',saveHs:'devoirs',delHs:'devoirs'};
 function act(a,d,val){S.msg='';const nd=NEED[a]||(['editOcc','skipOcc','resetOcc'].includes(a)&&d.k==='a'?'agenda':'');if(nd&&!perm(nd)){S.msg='Vous n\'avez pas ce droit : demandez à Plat ou Lily.';render();return}
 switch(a){
-case 'signin':signInWithPopup(auth,new GoogleAuthProvider()).catch(er=>{const c=(er&&er.code)||'';if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'){S.msg='Connexion annulée.';render();return}signInWithRedirect(auth,new GoogleAuthProvider()).catch(()=>{S.msg='Connexion impossible. Essayez depuis Safari ou Chrome.';render()})});return;case 'install':doInstall();break;
+case 'signin':signInWithPopup(auth,new GoogleAuthProvider()).catch(er=>{const c=(er&&er.code)||'';if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'){S.msg='Connexion annulée.';render();return}signInWithRedirect(auth,new GoogleAuthProvider()).catch(()=>{S.msg='Connexion impossible. Essayez depuis Safari ou Chrome.';render()})});return;case 'install':doInstall();break;case 'pushOn':pushOn();return;case 'pushOff':pushOff();return;case 'pushTest':pushTest();return;case 'saveVapid':{if(!isParent())break;S.vapid=String(val||'').trim();setDoc(doc(db,'famille','pushcfg'),{vapid:S.vapid,by:U.email}).catch(()=>{});S.msg='Clé enregistrée.';break}
 case 'signout':signOut(auth);return;
 case 'tab':S.tab=d.v;S.fo='';S.oc=null;break;case 'fopen':S.fo=d.v;S.scroll=1;break;case 'view':S.view=d.v;break;case 'cview':S.cView=d.v;break;case 'rview':S.rView=d.v;break;
 case 'today':S.cur=todayISO();break;
@@ -547,7 +562,7 @@ render()}
 function setPf(id,k,v){const ip=isParent();if(!ip)return;S.people=S.people.map(p=>p.id===id?{...p,[k]:k==='prenom'?(v.trim()||p.prenom):v}:p);persist('membres')}
 function subscribe(){Object.keys(MODS).forEach(m=>onSnapshot(doc(db,'famille',m),snap=>{if(snap.metadata&&snap.metadata.hasPendingWrites)return;
 if(snap.exists()){try{const d=JSON.parse(snap.data().json);MODS[m].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]})}catch(e){}}else if(isParent())persist(m);if(m==='courses')S.spend=S.spend.map((x,i)=>x.id?x:{...x,id:uid()+i});loaded[m]=1;render()},()=>{denied=true;render()}));
-onSnapshot(doc(db,'acces','liste'),snap=>{if(snap.metadata&&snap.metadata.hasPendingWrites)return;if(snap.exists())S.acces=(snap.data().emails||[]).map(lc);else if(isParent())setDoc(doc(db,'acces','liste'),{emails:[],by:U.email});render()},()=>{})}
+onSnapshot(doc(db,'acces','liste'),snap=>{if(snap.metadata&&snap.metadata.hasPendingWrites)return;if(snap.exists())S.acces=(snap.data().emails||[]).map(lc);else if(isParent())setDoc(doc(db,'acces','liste'),{emails:[],by:U.email});render()},()=>{});onSnapshot(doc(db,'famille','pushcfg'),snap=>{if(snap.metadata&&snap.metadata.hasPendingWrites)return;if(snap.exists()){S.vapid=snap.data().vapid||''}render()},()=>{})}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT')return;act(b.dataset.a,b.dataset)});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.f){setF(t.dataset.f,t.value);if(t.dataset.r)render();return}
 if(t.dataset.pf){const [id,k]=t.dataset.pf.split('|');setPf(id,k,t.value);if(k==='prenom'||k==='color'||k==='avatar'||k==='naissance'||k==='email')render();return}

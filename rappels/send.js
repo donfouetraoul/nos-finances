@@ -1,4 +1,4 @@
-// Envoie les rappels (activités, événements, tâches Focus) par notification.
+// Envoie les rappels (activités, événements, tâches Focus, tâches des enfants) par notification.
 // Réutilise le code de famille.html pour calculer les occurrences : mêmes règles que dans l'application.
 const fs=require('fs'),admin=require('firebase-admin');
 const PARENTS=['donfouetplatini@gmail.com','laetitia.lemessom@gmail.com'];
@@ -26,11 +26,20 @@ days.forEach((d,k)=>{
  S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.ftOn(d,p.id).forEach(t=>{if(!t.time||T.fSt(t,d).done)return;if(t.prio!=='Essentielle'&&T.fEn(d,p.id)===1)return;todo.push({key:'f'+t.id+'|'+d,trig:k*1440+mn(t.time)-30,to:[p.email.trim().toLowerCase()],title:'Focus',body:'🎯 '+t.title+' avant '+t.time})})});
  S.people.filter(p=>p.type==='adulte'&&p.email).forEach(p=>{T.habOn(d,p.id).forEach(h=>h.slots.forEach((tm,i)=>{if(!tm||h.done.includes(i))return;todo.push({key:'h'+h.id+'|'+d+'|'+i,trig:k*1440+mn(tm),to:[p.email.trim().toLowerCase()],title:'Habitude',body:'🌱 '+h.name+' · '+tm})}))});
 });
+// tâches des enfants : rappel une heure avant l'heure limite, envoyé à l'enfant (s'il a un compte et un appareil inscrit)
+days.forEach((d,k)=>{T.tasksOn(d).forEach(t=>{const x=T.tState(t,d);if(!['À faire','En cours'].includes(x.st)||!t.time)return;const em=emailOf(t.kid);if(!em)return;
+ todo.push({key:'k'+t.id+'|'+d,trig:k*1440+mn(t.time)-60,to:[em],title:'Tâche à faire',body:'⏰ '+t.title+' : avant '+t.time})})});
+// tâches faites par les enfants, en attente de validation : parents + adultes ayant le droit « alertes »
+const vTo=[...new Set([...PARENTS,...S.people.filter(p=>p.type==='adulte'&&p.email&&T.permOf(p).includes('alertes')).map(p=>p.email.trim().toLowerCase())])];
+const vNew=[];[-2,-1,0].forEach(k=>{const d=iso(new Date(now.getTime()+k*864e5));T.tasksOn(d).forEach(t=>{const x=T.tState(t,d);if(x.st!=='Fait')return;vNew.push({key:'v'+x.key+'|'+(x.r.doneAt||0),txt:(((S.people.find(q=>q.id===t.kid)||{}).prenom)||'Enfant')+' : '+t.title})})});
 const log=new Set((docs.pushlog&&docs.pushlog.keys)||[]);let sent=0;
 for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.key))continue;
  const targets=toks.filter(t=>r.to.includes(String(t.email||'').toLowerCase()));
  for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:r.title,body:r.body,url:'famille.html',tag:r.key},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
  log.add(r.key);console.log('Rappel :',r.body,'→',targets.length,'appareil(s)')}
+{const fresh=vNew.filter(v=>!log.has(v.key));if(fresh.length){const body=(fresh.length===1?'✅ À valider · ':'✅ '+fresh.length+' tâches à valider · ')+fresh.map(v=>v.txt).join(' · ');const targets=toks.filter(t=>vTo.includes(String(t.email||'').toLowerCase()));
+ for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'Tâche à valider',body,url:'famille.html',tag:'valider'},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
+ fresh.forEach(v=>log.add(v.key));console.log('Validation :',body,'→',targets.length,'appareil(s)')}}
 await db.collection('famille').doc('pushlog').set({keys:[...log].slice(-300)});
 console.log('Terminé,',sent,'notification(s) envoyée(s).');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -116,7 +116,7 @@ const meEmail=()=>lc(U&&U.email);
 const isParent=()=>!!U&&PARENTS.includes(meEmail());
 const MAMIE='victoire.kantou@gmail.com';
 // Droits : Plat et Lily sont super admin (tous les droits, fixes). Les autres membres : droits ajoutables / retirables.
-const PERMS=[['taches','Gérer les tâches des enfants (créer, valider, récompenser)'],['devoirs','Aide aux devoirs (voir, ajouter, pointer)'],['agenda','Agenda : événements et activités'],['courses','Courses et dépenses'],['repas','Repas et recettes'],['journal','Journal des enfants (humeur du jour, notes)'],['focus','Focus : tâches perso, routines, habitudes, minuteur']];
+const PERMS=[['taches','Gérer les tâches des enfants (créer, valider, récompenser)'],['devoirs','Aide aux devoirs (voir, ajouter, pointer)'],['agenda','Agenda : événements et activités'],['courses','Courses et dépenses'],['repas','Repas et recettes'],['journal','Journal des enfants (humeur du jour, notes)'],['focus','Focus : tâches perso, routines, habitudes, minuteur'],['alertes','Recevoir les alertes « tâche d\'un enfant à valider » sur le téléphone']];
 const permDef=p=>p.type==='adulte'?(lc(p.email||'')===MAMIE?PERMS.map(x=>x[0]):['devoirs','agenda','courses','repas','journal','focus']):[];
 const permOf=p=>{if(Array.isArray(p.perms))return p.perms;let b=permDef(p);if(p.gt===true&&!b.includes('taches'))b=[...b,'taches'];if(p.gt===false)b=b.filter(x=>x!=='taches');return b};
 const meP=()=>S.people.find(p=>lc(p.email||'')===meEmail());
@@ -445,7 +445,7 @@ const pushCard=()=>{const on=!!pushId();let h='<div class="card"><h3>🔔 Rappel
 if(isParent())h+=fld('Clé de notification (à créer une seule fois dans la console Firebase)','<input class="in" data-a="saveVapid" value="'+esc(S.vapid||'')+'" placeholder="Collez la clé ici">');
 if(!pushOK())h+='<p class="s">Ce navigateur ne permet pas les notifications. Sur iPhone, installez d\'abord l\'application sur l\'écran d\'accueil (iOS 16.4 ou plus récent).</p>';
 else if(!S.vapid)h+='<p class="s">Un parent doit d\'abord enregistrer la clé ci-dessus.</p>';
-else h+='<p class="s">'+(on?'Rappels activés sur cet appareil.':'Recevez les rappels d\'activités et de tâches Focus même quand l\'application est fermée.')+'</p>'+(on?'<div class="wrap">'+btn('Envoyer un test','pushTest',{})+btn('Désactiver','pushOff',{})+'</div>':btn('Activer les rappels','pushOn',{},'btn'));
+else h+='<p class="s">'+(on?'Rappels activés sur cet appareil.':'Recevez les rappels d\'activités, de tâches Focus et de tâches des enfants (une heure avant l\'heure limite) même quand l\'application est fermée.')+'</p>'+(on?'<div class="wrap">'+btn('Envoyer un test','pushTest',{})+btn('Désactiver','pushOff',{})+'</div>':btn('Activer les rappels','pushOn',{},'btn'));
 return h+'</div>'};
 async function pushOn(){try{if(!S.vapid||!pushOK()){render();return}const perm=await Notification.requestPermission();if(perm!=='granted'){S.msg='Notifications refusées : autorisez-les dans les réglages du téléphone.';render();return}
 const Mg=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');if(!(await Mg.isSupported())){S.msg='Notifications non prises en charge sur cet appareil.';render();return}

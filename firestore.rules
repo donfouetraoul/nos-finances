@@ -1,0 +1,311 @@
+rules_version = '2';
+
+// =============================================================================
+//  Chantier Djince — règles de sécurité Firestore
+//  Principe : tout est refusé par défaut. Les données FINANCIÈRES sont isolées
+//  dans des collections séparées (userRates, projectFinance, contractFinance,
+//  transactions, maintenanceLedger, settings) lisibles par l'admin uniquement :
+//  Firestore applique les règles par document, il est donc impossible de
+//  "cacher un champ" dans un document que l'intervenant peut lire.
+// =============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function profile() { return get(profilePath()).data; }
+    function isActive() { return hasProfile() && profile().active == true; }
+    function isAdmin() { return isActive() && profile().role == 'admin'; }
+    function isManager() { return isActive() && profile().role == 'manager'; }
+    function isStaff() { return isAdmin() || isManager(); }
+
+    function projectData(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+    function isMember(projectId) {
+      return isActive() && uid() in projectData(projectId).memberIds;
+    }
+    function canSeeProject(projectId) { return isStaff() || isMember(projectId); }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validRole(r) { return r in ['admin', 'manager', 'worker']; }
+    function validContact() {
+      return request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 80
+        && (!('phone' in request.resource.data)
+            || (request.resource.data.phone is string && request.resource.data.phone.size() <= 30));
+    }
+    function validClient() {
+      return request.resource.data.keys().hasOnly(['name', 'kind', 'contactName', 'phone', 'email', 'street', 'zip', 'city', 'notes', 'archived', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.kind in ['individual', 'company']
+        && request.resource.data.archived is bool
+        && (!('notes' in request.resource.data)
+            || (request.resource.data.notes is string && request.resource.data.notes.size() <= 2000));
+    }
+    function validProject() {
+      return request.resource.data.keys().hasOnly(['name', 'clientId', 'clientName', 'street', 'zip', 'city', 'status', 'startDate', 'plannedEndDate', 'actualEndDate', 'materialIncluded', 'notes', 'memberIds', 'managerIds', 'progress', 'archived', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.clientId is string && request.resource.data.clientId.size() > 0
+        && request.resource.data.status in ['draft', 'planned', 'in_progress', 'suspended', 'done', 'invoiced']
+        && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 50
+        && request.resource.data.materialIncluded is bool
+        && request.resource.data.archived is bool
+        && request.resource.data.get('progress', 0) is number
+        && request.resource.data.get('progress', 0) >= 0 && request.resource.data.get('progress', 0) <= 100
+        && request.resource.data.get('startDate', '') is string && request.resource.data.get('startDate', '').size() <= 10
+        && request.resource.data.get('plannedEndDate', '') is string && request.resource.data.get('plannedEndDate', '').size() <= 10
+        && request.resource.data.get('actualEndDate', '') is string && request.resource.data.get('actualEndDate', '').size() <= 10
+        && request.resource.data.get('notes', '') is string && request.resource.data.get('notes', '').size() <= 2000;
+    }
+    function validRoomFields() {
+      return request.resource.data.status in ['todo', 'in_progress', 'done']
+        && request.resource.data.progress is number
+        && request.resource.data.progress >= 0 && request.resource.data.progress <= 100
+        && request.resource.data.doneCount is number && request.resource.data.doneCount >= 0
+        && request.resource.data.totalCount is number && request.resource.data.totalCount >= 0;
+    }
+    function validRoom() {
+      return request.resource.data.keys().hasOnly(['projectId', 'type', 'label', 'status', 'progress', 'doneCount', 'totalCount', 'order', 'notes', 'archived', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.projectId is string && request.resource.data.projectId.size() > 0
+        && request.resource.data.type is string && request.resource.data.type.size() <= 30
+        && request.resource.data.label is string
+        && request.resource.data.label.size() > 0 && request.resource.data.label.size() <= 80
+        && request.resource.data.archived is bool
+        && request.resource.data.get('notes', '') is string && request.resource.data.get('notes', '').size() <= 2000
+        && validRoomFields();
+    }
+    function invitationPath() {
+      return /databases/$(database)/documents/invitations/$(request.auth.token.email);
+    }
+
+    // >>> À MODIFIER : votre adresse Google (en minuscules). Seul ce compte Google peut
+    // >>> devenir administrateur par lui-même lors de sa toute première connexion.
+    function isOwnerEmail() {
+      return request.auth.token.email == 'donfouetplatini@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // ---------- Utilisateurs ----------
+    match /users/{userId} {
+      // Lecture de son propre profil toujours permise (détecter "inactif"/"non activé").
+      allow get: if signedIn() && (uid() == userId || isActive());
+      allow list: if isActive();
+
+      allow create: if (isAdmin()
+            || (signedIn() && uid() == userId && isOwnerEmail() && request.resource.data.role == 'admin')
+            // Personne invitée par l'admin : accès immédiat avec le rôle prévu dans l'invitation.
+            || (signedIn() && uid() == userId && request.auth.token.email_verified == true
+                && exists(invitationPath())
+                && request.resource.data.role == get(invitationPath()).data.role
+                && request.resource.data.email == request.auth.token.email
+                && request.resource.data.active == true))
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'active', 'phone', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['email', 'displayName', 'role', 'active'])
+        && request.resource.data.email is string
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() > 0
+        && validRole(request.resource.data.role)
+        && request.resource.data.active is bool;
+
+      allow update: if
+        // L'admin gère les autres comptes, mais ne peut pas se rétrograder/désactiver lui-même.
+        (isAdmin()
+          && onlyChanges(['role', 'active', 'displayName', 'phone', 'updatedAt'])
+          && validContact()
+          && validRole(request.resource.data.role)
+          && request.resource.data.active is bool
+          && (userId != uid() || (request.resource.data.role == 'admin' && request.resource.data.active == true)))
+        // Chacun peut modifier uniquement son nom/téléphone (jamais rôle, actif, e-mail).
+        || (isActive() && uid() == userId && onlyChanges(['displayName', 'phone', 'updatedAt']) && validContact());
+
+      allow delete: if false; // on désactive, on ne supprime pas (historique des affectations)
+    }
+
+    // ---------- Demandes d'accès (connexion Google d'un compte non encore autorisé) ----------
+    match /accessRequests/{requestId} {
+      allow get: if signedIn() && (uid() == requestId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && uid() == requestId
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'requestedAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && uid() == requestId);
+    }
+
+    // ---------- Invitations (l'admin autorise une adresse Google à l'avance) ----------
+    match /invitations/{inviteId} {
+      allow get: if isAdmin()
+        || (signedIn() && request.auth.token.email_verified == true && inviteId == request.auth.token.email);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'role', 'invitedBy', 'createdAt'])
+        && request.resource.data.email == inviteId
+        && validRole(request.resource.data.role);
+      allow delete: if isAdmin()
+        || (signedIn() && request.auth.token.email_verified == true && inviteId == request.auth.token.email);
+    }
+
+    // ---------- Taux horaires (FINANCIER) ----------
+    match /userRates/{userId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.hourlyRate is number
+        && request.resource.data.hourlyRate >= 0 && request.resource.data.hourlyRate <= 100000;
+    }
+
+    // ---------- Paramètres (pourcentage Maintenance Application, etc.) ----------
+    match /settings/{docId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin()
+        && (docId != 'app'
+            || (request.resource.data.maintenancePercent is number
+                && request.resource.data.maintenancePercent >= 0
+                && request.resource.data.maintenancePercent <= 100));
+    }
+
+    // ---------- Clients ----------
+    match /clients/{clientId} {
+      allow read: if isStaff();
+      allow create, update: if isStaff() && validClient();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Bibliothèque métier ----------
+    match /libraryCategories/{categoryId} {
+      allow read: if isActive();
+      allow write: if isStaff();
+    }
+
+    // ---------- Projets ----------
+    match /projects/{projectId} {
+      allow read: if isStaff() || (isActive() && uid() in resource.data.memberIds);
+      // « Facturé » est une décision financière : réservée à l'administrateur (entrée et sortie du statut).
+      allow create: if isStaff() && validProject()
+        && (request.resource.data.status != 'invoiced' || isAdmin());
+      allow update: if isStaff() && validProject()
+        && (request.resource.data.status != 'invoiced' || isAdmin())
+        && (resource.data.status != 'invoiced' || isAdmin());
+      // Passage auto "Terminé" quand la dernière pièce est finie (déclenché par un intervenant sans Cloud Functions).
+      allow update: if isActive() && uid() in resource.data.memberIds
+        && onlyChanges(['status', 'progress', 'actualEndDate', 'updatedAt'])
+        && resource.data.status in ['in_progress', 'done']
+        && request.resource.data.status in ['in_progress', 'done'];
+      allow delete: if isAdmin();
+    }
+
+    // Montants facturés, acomptes, échéances : ADMIN uniquement.
+    match /projectFinance/{projectId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['billedAmount', 'depositAmount', 'installments', 'updatedAt'])
+        && request.resource.data.billedAmount is number && request.resource.data.billedAmount >= 0
+        && request.resource.data.depositAmount is number && request.resource.data.depositAmount >= 0
+        && request.resource.data.depositAmount <= request.resource.data.billedAmount
+        && request.resource.data.installments is list && request.resource.data.installments.size() <= 60;
+    }
+
+    // ---------- Pièces ----------
+    match /rooms/{roomId} {
+      allow read: if canSeeProject(resource.data.projectId);
+      allow create: if isStaff() && validRoom();
+      allow update: if (isStaff() && validRoom())
+        // Avancement automatique (dernière tâche terminée) déclenché par un intervenant du projet.
+        || (isMember(resource.data.projectId)
+            && onlyChanges(['status', 'progress', 'doneCount', 'totalCount', 'updatedAt'])
+            && validRoomFields());
+      allow delete: if isStaff();
+    }
+
+    // ---------- Tâches ----------
+    match /tasks/{taskId} {
+      allow read: if canSeeProject(resource.data.projectId);
+      allow create, delete: if isStaff();
+      allow update: if isStaff()
+        // L'intervenant met à jour UNIQUEMENT l'avancement de ses propres tâches.
+        || (isActive() && uid() in resource.data.assigneeIds
+            && onlyChanges(['status', 'blockedReason', 'actualMinutes', 'updatedAt'])
+            && request.resource.data.status in ['todo', 'in_progress', 'blocked', 'done']);
+
+      match /comments/{commentId} {
+        function taskProject() {
+          return get(/databases/$(database)/documents/tasks/$(taskId)).data.projectId;
+        }
+        allow read: if canSeeProject(taskProject());
+        allow create: if canSeeProject(taskProject())
+          && request.resource.data.authorId == uid()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        allow update, delete: if isAdmin() || (isActive() && resource.data.authorId == uid());
+      }
+
+      // Métadonnées de photos (le fichier est hébergé hors Firebase, cf. docs/01).
+      match /photos/{photoId} {
+        function taskProjectP() {
+          return get(/databases/$(database)/documents/tasks/$(taskId)).data.projectId;
+        }
+        allow read: if canSeeProject(taskProjectP());
+        allow create: if canSeeProject(taskProjectP()) && request.resource.data.uploadedBy == uid();
+        allow delete: if isStaff() || (isActive() && resource.data.uploadedBy == uid());
+        allow update: if false;
+      }
+    }
+
+    // ---------- Heures travaillées (sans taux : le coût est calculé côté admin) ----------
+    match /timeEntries/{entryId} {
+      allow read: if isStaff() || (isActive() && resource.data.userId == uid());
+      allow create: if isActive() && request.resource.data.userId == uid()
+        && request.resource.data.minutes is number && request.resource.data.minutes > 0
+        && request.resource.data.minutes <= 1440;
+      allow update, delete: if isStaff() || (isActive() && resource.data.userId == uid());
+    }
+
+    // ---------- Finances (ADMIN uniquement) ----------
+    match /transactions/{txId} {
+      allow read, write: if isAdmin();
+    }
+    match /maintenanceLedger/{entryId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------- Contrats d'entretien ----------
+    match /maintenanceContracts/{contractId} {
+      allow read: if isStaff() || (isActive() && resource.data.technicianId == uid());
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+    match /contractFinance/{contractId} {
+      allow read, write: if isAdmin();
+    }
+    match /maintenanceInterventions/{interventionId} {
+      allow read: if isStaff() || (isActive() && resource.data.technicianId == uid());
+      allow create: if isStaff()
+        // Clôture par le technicien => création automatique de la prochaine intervention.
+        || (isActive() && request.resource.data.technicianId == uid() && request.resource.data.status == 'planned');
+      allow update: if isStaff()
+        || (isActive() && resource.data.technicianId == uid()
+            && onlyChanges(['status', 'reportNotes', 'doneAt', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Notifications in-app ----------
+    match /notifications/{notifId} {
+      allow read: if isActive() && resource.data.userId == uid();
+      // Création : uniquement par le job planifié (Admin SDK, hors règles). L'utilisateur ne peut que marquer "lu".
+      allow update: if isActive() && resource.data.userId == uid() && onlyChanges(['read', 'readAt']);
+      allow create, delete: if false;
+    }
+
+    // ---------- Tout le reste : refusé ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

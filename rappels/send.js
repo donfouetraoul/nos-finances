@@ -40,6 +40,13 @@ for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.k
 {const fresh=vNew.filter(v=>!log.has(v.key));if(fresh.length){const body=(fresh.length===1?'✅ À valider · ':'✅ '+fresh.length+' tâches à valider · ')+fresh.map(v=>v.txt).join(' · ');const targets=toks.filter(t=>vTo.includes(String(t.email||'').toLowerCase()));
  for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'Tâche à valider',body,url:'famille.html',tag:'valider'},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
  fresh.forEach(v=>log.add(v.key));console.log('Validation :',body,'→',targets.length,'appareil(s)')}}
+// messages privés « Nous deux » : notification générique (sans le texte) au destinataire, à l'heure d'arrivée du message
+{const cs=await db.collection('couple').doc('messages').get();if(cs&&cs.exists){let cm=[];try{cm=JSON.parse(cs.data().json).cm||[]}catch(e){}
+ const nowMs=Date.now(),nmOf=em=>em===PARENTS[0]?'Plat':'Lily';
+ for(const m of cm){const due=m.at||m.cr||0,key='m'+m.id,to=String(m.to||'').toLowerCase();if(!due||due>nowMs||due<nowMs-3*36e5||m.seen||log.has(key)||!PARENTS.includes(to))continue;
+  const targets=toks.filter(t=>String(t.email||'').toLowerCase()===to);
+  for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'💌 Nous deux',body:'Un petit mot de '+nmOf(String(m.from||'').toLowerCase())+' t\'attend.',url:'famille.html',tag:key},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
+  log.add(key);console.log('Mot privé →',to,targets.length,'appareil(s)')}}}
 await db.collection('famille').doc('pushlog').set({keys:[...log].slice(-300)});
 console.log('Terminé,',sent,'notification(s) envoyée(s).');
 })().catch(e=>{console.error(e);process.exit(1)});

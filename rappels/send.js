@@ -14,7 +14,7 @@ const fb=`const initializeApp=()=>({});const getAuth=()=>({});class GoogleAuthPr
 globalThis.__noTimer=true;const el={innerHTML:'',style:{setProperty(){}}};
 globalThis.document={getElementById:()=>el,addEventListener(){},createElement:()=>({}),body:{}};globalThis.window=globalThis;
 (0,eval)(fb+src);
-const T=window.__t,S=T.S,MODS={membres:['people'],agenda:['events','acts','log','zone','hols','holOff'],courses:['items','hist','spend'],repas:['recipes','meals','tpls','stock'],taches:['tasks','tlog','ledger'],focus:['ft','fg','fr','fn','fl','fh'],devoirs:['hw','hs']};
+const T=window.__t,S=T.S,MODS={membres:['people'],agenda:['events','acts','log','zone','hols','holOff'],courses:['items','hist','spend'],repas:['recipes','meals','tpls','stock'],taches:['tasks','tlog','ledger'],focus:['ft','fg','fr','fn','fl','fh'],devoirs:['hw','hs'],loisirs:['lz','lcfg']};
 Object.keys(MODS).forEach(m=>{if(docs[m]&&docs[m].json){try{const d=JSON.parse(docs[m].json);MODS[m].forEach(k=>{if(d[k]!==undefined)S[k]=d[k]})}catch(e){}}});
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const now=new Date(),nowM=now.getHours()*60+now.getMinutes(),days=[iso(now),iso(new Date(now.getTime()+864e5))];
@@ -47,6 +47,12 @@ for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.k
   const targets=toks.filter(t=>String(t.email||'').toLowerCase()===to);
   for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'💌 Nous deux',body:'Un petit mot de '+nmOf(String(m.from||'').toLowerCase())+' t\'attend.',url:'famille.html',tag:key},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
   log.add(key);console.log('Mot privé →',to,targets.length,'appareil(s)')}}}
+// fin des créneaux de loisirs : notification aux participants (ou aux parents si personne n'a d'appareil inscrit)
+{const nowMs=Date.now();for(const z of (S.lz||[])){if(z.st==='Annulé'||!z.end||z.stopped)continue;const key='z'+z.id+'|'+z.end;if(z.end>nowMs+6e4||z.end<nowMs-12*6e4||log.has(key))continue;
+  let to=(z.who||[]).map(emailOf).filter(Boolean);let targets=toks.filter(t=>to.includes(String(t.email||'').toLowerCase()));if(!targets.length)targets=toks.filter(t=>PARENTS.includes(String(t.email||'').toLowerCase()));
+  const lbl=(z.kind==='Autre'&&z.lbl?z.lbl:z.kind),body='⏰ Temps de loisirs terminé : '+lbl+' ('+Math.round((z.end-z.start)/6e4)+' min)';
+  for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'Temps de loisirs terminé',body,url:'famille.html',tag:key},webpush:{headers:{Urgency:'high',TTL:'1800'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
+  log.add(key);console.log('Loisirs :',body,'→',targets.length,'appareil(s)')}}
 await db.collection('famille').doc('pushlog').set({keys:[...log].slice(-300)});
 console.log('Terminé,',sent,'notification(s) envoyée(s).');
 })().catch(e=>{console.error(e);process.exit(1)});

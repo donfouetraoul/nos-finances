@@ -53,6 +53,12 @@ for(const r of todo){const diff=r.trig-nowM;if(!(diff<=2&&diff>-12)||log.has(r.k
   const lbl=(z.kind==='Autre'&&z.lbl?z.lbl:z.kind),body='⏰ Temps de loisirs terminé : '+lbl+' ('+Math.round((z.end-z.start)/6e4)+' min)';
   for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'Temps de loisirs terminé',body,url:'famille.html',tag:key},webpush:{headers:{Urgency:'high',TTL:'1800'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
   log.add(key);console.log('Loisirs :',body,'→',targets.length,'appareil(s)')}}
+// annulations (événement, activité, tâche) : prévenir les personnes concernées, une seule fois
+{const cx=[];days.forEach((d,k)=>{T.itemsOn(d).forEach(x=>{if(x.status!=='Annulé'||(k===0&&mn(x.s)<=nowM))return;let to=(x.who||[]).map(emailOf).filter(Boolean);if(!to.length)to=PARENTS;cx.push({key:'x'+x.k+'|'+d,to,body:'🚫 Annulé : '+x.title+' · '+(k?'demain':'aujourd\'hui')+' à '+x.s})});
+ T.tasksOn(d).forEach(t=>{const x=T.tState(t,d);if(x.st!=='Annulée'||(k===0&&mn(t.time)<=nowM))return;const em=emailOf(t.kid);if(!em)return;cx.push({key:'xt'+x.key,to:[em],body:'🚫 Tâche annulée : '+t.title+' · '+(k?'demain':'aujourd\'hui')})})});
+ for(const r of cx){if(log.has(r.key))continue;const targets=toks.filter(t=>r.to.includes(String(t.email||'').toLowerCase()));
+  for(const t of targets){try{await admin.messaging().send({token:t.token,data:{title:'Annulation',body:r.body,url:'famille.html',tag:r.key},webpush:{headers:{Urgency:'high',TTL:'3600'}}});sent++}catch(e){console.log('échec',e.code);if(/registration-token-not-registered|invalid-argument|invalid-registration/.test(e.code||''))await db.collection('famille').doc(t.id).delete()}}
+  log.add(r.key);console.log('Annulation :',r.body,'→',targets.length,'appareil(s)')}}
 await db.collection('famille').doc('pushlog').set({keys:[...log].slice(-300)});
 console.log('Terminé,',sent,'notification(s) envoyée(s).');
 })().catch(e=>{console.error(e);process.exit(1)});
